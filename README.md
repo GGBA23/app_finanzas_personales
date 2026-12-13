@@ -104,13 +104,20 @@ Gmail ──(Apps Script, cada 10 min)──► POST /api/ingesta/correo ──�
   ("OXXO" → Comida). Se crean al confirmar un correo en "Por revisar".
 - **Transferencia a terceros:** si el destino es una cuenta tuya registrada, se guarda
   como transferencia; si no, como gasto.
+- **Casas de cambio** (Kambista, Rextie, Tkambio, Instakash): el BCP las avisa como
+  transferencia a terceros, pero se guardan como traspaso a tu cuenta en la otra moneda.
+  El correo no trae cuánto llegó: en "Por revisar" escribes el monto recibido y la app
+  calcula el tipo de cambio.
+- **Saldo inicial:** es el saldo al crear la cuenta. Un correo con fecha anterior ya está
+  incluido en él, así que se descarta en vez de registrarse.
 - **Nunca adivina.** Cuenta sin asociar, categoría sin regla o moneda distinta →
   el correo queda pendiente con el motivo. Duplicados: el número de operación y el id
   de Gmail son únicos.
 
 ### Puesta en marcha
 
-1. Ejecuta `sql/02-automatizacion-correos.sql` en el SQL Editor.
+1. Ejecuta `sql/02-automatizacion-correos.sql` y `sql/03-precision-tipo-cambio.sql`
+   en el SQL Editor.
 2. En `.env.local` (y en Vercel) completa `SUPABASE_SECRET_KEY` con la **secret key**
    de Supabase. Solo la usa el endpoint de ingesta, que no tiene sesión de usuario.
    `INGESTA_TOKEN` ya viene generado en `.env.local`; usa el mismo valor en Vercel.

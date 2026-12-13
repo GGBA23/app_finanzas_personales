@@ -46,3 +46,10 @@ export function diaDelMes(dia: number | null) {
   if (!dia) return null;
   return `día ${dia}`;
 }
+
+/** "1 USD = 3.4910 PEN": siempre con la moneda más fuerte a la izquierda. */
+export function tipoCambioLegible(tc: number, origen: string, destino: string) {
+  return tc >= 1
+    ? `1 ${origen} = ${tc.toFixed(4)} ${destino}`
+    : `1 ${destino} = ${(1 / tc).toFixed(4)} ${origen}`;
+}

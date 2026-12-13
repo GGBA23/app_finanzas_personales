@@ -9,6 +9,8 @@ import type {
   TipoTransaccion,
 } from "@/lib/tipos";
 import { normalizar, type DatosCorreo, type ReferenciaCuenta } from "./parser";
+import { anteriorAlSaldoInicial } from "./saldo-inicial";
+import { casaDeCambio } from "./casas-cambio";
 
 /**
  * Convierte un evento (correo ya leído) en una transacción.
@@ -34,6 +36,8 @@ export type Propuesta = {
   monto: number;
   fecha: string;
   descripcion: string | null;
+  /** Nombre de la casa de cambio si el correo es un cambio de moneda. */
+  casaDeCambio: string | null;
   faltantes: string[];
 };
 
@@ -100,8 +104,26 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
 
   // Una transferencia "a terceros" hacia una cuenta tuya es, para la app,
   // una transferencia entre tus cuentas.
-  const destino = datos.destino ? buscarCuenta(datos.destino, ctx) : null;
+  let destino = datos.destino ? buscarCuenta(datos.destino, ctx) : null;
+
+  // Envío a una casa de cambio: traspaso hacia tu cuenta en la otra moneda.
+  // El correo solo trae el lado que sale; lo que llegó lo confirmas tú.
+  const casa =
+    datos.formato === "transferencia_terceros" && !destino ? casaDeCambio(datos.contraparte) : null;
+  if (casa) {
+    const candidatas = ctx.cuentas.filter(
+      (c) => c.activa && (c.tipo === "debito" || c.tipo === "ahorro") && c.moneda !== datos.moneda,
+    );
+    destino = candidatas.length === 1 ? candidatas[0] : null;
+    faltantes.push(
+      destino
+        ? `Cambio de moneda en ${casa}: falta cuánto recibiste en ${destino.moneda}.`
+        : `Cambio de moneda en ${casa}: elige la cuenta donde recibiste el dinero y cuánto llegó.`,
+    );
+  }
+
   const tipo: TipoTransaccion =
+    casa ||
     datos.formato === "transferencia_propia" ||
     (datos.formato === "transferencia_terceros" && destino)
       ? "transferencia"
@@ -125,7 +147,7 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
       `El monto viene en ${datos.moneda}, pero ${origen.nombre} es una cuenta en ${origen.moneda}.`,
     );
   }
-  if (tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda) {
+  if (!casa && tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda) {
     faltantes.push("La transferencia cruza monedas: falta el tipo de cambio.");
   }
   for (const c of [origen, destino]) {
@@ -135,9 +157,11 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
   const descripcion =
     datos.formato === "consumo_debito"
       ? datos.contraparte
-      : tipo === "gasto" && datos.contraparte
-        ? `Transferencia a ${datos.contraparte}`
-        : null;
+      : casa
+        ? `Cambio de moneda en ${casa}`
+        : tipo === "gasto" && datos.contraparte
+          ? `Transferencia a ${datos.contraparte}`
+          : null;
 
   return {
     tipo,
@@ -147,6 +171,7 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
     monto: datos.monto,
     fecha: datos.fecha,
     descripcion,
+    casaDeCambio: casa,
     faltantes,
   };
 }
@@ -173,10 +198,16 @@ async function actualizarEvento(
 export async function registrar(
   db: SupabaseClient,
   evento: Pick<EventoEntrada, "id">,
-  p: Omit<Propuesta, "faltantes">,
+  p: Omit<Propuesta, "faltantes" | "casaDeCambio">,
   ctx: Pick<Contexto, "cuentas">,
   tipoCambio: number | null = null,
 ): Promise<ResultadoProceso> {
+  const previa = anteriorAlSaldoInicial(p, ctx);
+  if (previa) {
+    await actualizarEvento(db, evento.id, "descartado", previa);
+    return { estado: "descartado", motivo: previa };
+  }
+
   const { errores } = validarTransaccion(
     {
       tipo: p.tipo,
@@ -244,6 +275,13 @@ export async function procesarEvento(
 
   const contexto = ctx ?? (await cargarContexto(db));
   const propuesta = proponer(evento.datos, contexto);
+
+  // Aunque falten datos, si la cuenta ya se reconoce y es posterior, no hay nada que revisar.
+  const previa = anteriorAlSaldoInicial(propuesta, contexto);
+  if (previa) {
+    await actualizarEvento(db, evento.id, "descartado", previa);
+    return { estado: "descartado", motivo: previa };
+  }
 
   if (propuesta.faltantes.length) {
     const motivo = propuesta.faltantes.join(" ");

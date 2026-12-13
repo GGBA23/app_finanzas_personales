@@ -10,6 +10,7 @@ import {
   registrar,
 } from "@/lib/correos/procesar";
 import type { ReferenciaCuenta } from "@/lib/correos/parser";
+import { casaDeCambio } from "@/lib/correos/casas-cambio";
 import {
   identificadoresPermitidos,
   type EventoEntrada,
@@ -66,7 +67,7 @@ export async function confirmarEvento(
   const cuentaId = numero(formData.get("cuenta_id"));
   const destinoId = tipo === "transferencia" ? numero(formData.get("cuenta_destino_id")) : null;
   const categoriaId = tipo === "gasto" ? numero(formData.get("categoria_id")) : null;
-  const tipoCambio = numero(formData.get("tipo_cambio"));
+  const recibido = numero(formData.get("monto_recibido"));
   const recordarOrigen = formData.get("recordar_origen") === "on";
   const recordarDestino = formData.get("recordar_destino") === "on";
   const recordarRegla = formData.get("recordar_regla") === "on";
@@ -92,13 +93,18 @@ export async function confirmarEvento(
   const origen = ctx.cuentas.find((c) => c.id === cuentaId);
   const destino = ctx.cuentas.find((c) => c.id === destinoId);
   const cruzaMonedas = tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda;
+  // Se pide lo que llegó (dato que tienes a mano) y de ahí sale el tipo de cambio.
+  if (cruzaMonedas && !(recibido && recibido > 0)) {
+    return falla(`Indica cuánto llegó a ${destino.nombre} en ${destino.moneda}.`);
+  }
+  const tipoCambio = cruzaMonedas && recibido ? recibido / evento.datos.monto : null;
 
   // Primero lo que se recuerda: si falla, no se registra nada a medias.
   if (recordarOrigen && cuentaId) {
     const error = await asociarNumero(db, evento.datos.origen, cuentaId);
     if (error) return falla(error);
   }
-  if (recordarDestino && destinoId && evento.datos.destino) {
+  if (recordarDestino && destinoId && evento.datos.destino && !casaDeCambio(evento.datos.contraparte)) {
     const error = await asociarNumero(db, evento.datos.destino, destinoId);
     if (error) return falla(error);
   }
@@ -122,14 +128,20 @@ export async function confirmarEvento(
       descripcion:
         evento.datos.formato === "consumo_debito"
           ? evento.datos.contraparte
-          : tipo === "gasto" && evento.datos.contraparte
-            ? `Transferencia a ${evento.datos.contraparte}`
-            : null,
+          : cruzaMonedas && evento.datos.contraparte
+            ? `Cambio de moneda en ${evento.datos.contraparte}`
+            : tipo === "gasto" && evento.datos.contraparte
+              ? `Transferencia a ${evento.datos.contraparte}`
+              : null,
     },
     ctx,
-    cruzaMonedas ? tipoCambio : null,
+    tipoCambio,
   );
 
+  if (resultado.estado === "descartado") {
+    revalidar();
+    return { ok: true, error: null, mensaje: `No se registró. ${resultado.motivo}` };
+  }
   if (resultado.estado !== "registrado") return falla(resultado.motivo ?? "No se pudo registrar.");
 
   // Lo recién aprendido puede destrabar otros correos pendientes.

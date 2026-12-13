@@ -2,7 +2,7 @@
 
 import { useActionState, useState } from "react";
 import { confirmarEvento, descartarEvento, type EstadoRevision } from "./acciones";
-import { money, fechaLarga } from "@/lib/formato";
+import { money, fechaLarga, tipoCambioLegible } from "@/lib/formato";
 import type { DatosCorreo } from "@/lib/correos/parser";
 import type { Categoria, Cuenta, Moneda, TipoTransaccion } from "@/lib/tipos";
 
@@ -25,6 +25,7 @@ export type PropuestaCliente = {
   destinoResuelto: boolean;
   origenTexto: string;
   destinoTexto: string | null;
+  casaDeCambio: string | null;
 };
 
 export function FormularioRevision({
@@ -46,6 +47,7 @@ export function FormularioRevision({
   const [tipo, setTipo] = useState<TipoTransaccion>(propuesta.tipo);
   const [cuentaId, setCuentaId] = useState(propuesta.cuentaId);
   const [destinoId, setDestinoId] = useState(propuesta.destinoId);
+  const [recibido, setRecibido] = useState("");
 
   const activas = cuentas.filter((c) => c.activa);
   // Los 3 formatos actuales salen de una cuenta bancaria (no efectivo ni tarjeta de crédito).
@@ -71,7 +73,8 @@ export function FormularioRevision({
             {datos.contraparte ?? ETIQUETA_FORMATO[datos.formato]}
           </p>
           <p className="text-xs text-niebla-500">
-            {ETIQUETA_FORMATO[datos.formato]} · {fechaLarga(datos.fecha)}
+            {propuesta.casaDeCambio ? "Cambio de moneda" : ETIQUETA_FORMATO[datos.formato]} ·{" "}
+            {fechaLarga(datos.fecha)}
           </p>
         </div>
         <p className="cifra shrink-0 font-display text-xl font-semibold text-niebla-100">
@@ -144,7 +147,9 @@ export function FormularioRevision({
         {tipo === "transferencia" && (
           <div>
             <label className="etiqueta" htmlFor={`destino-${eventoId}`}>
-              Hacia{propuesta.destinoTexto ? ` · ${propuesta.destinoTexto}` : ""}
+              {propuesta.casaDeCambio
+                ? "Hacia · tu cuenta donde llegó el cambio"
+                : `Hacia${propuesta.destinoTexto ? ` · ${propuesta.destinoTexto}` : ""}`}
             </label>
             <select
               id={`destino-${eventoId}`}
@@ -163,7 +168,8 @@ export function FormularioRevision({
                   </option>
                 ))}
             </select>
-            {!propuesta.destinoResuelto && propuesta.destinoTexto && (
+            {/* La cuenta de destino de una casa de cambio es de ella, no tuya: no se asocia. */}
+            {!propuesta.destinoResuelto && propuesta.destinoTexto && !propuesta.casaDeCambio && (
               <label className="mt-2 flex items-center gap-2 text-sm text-niebla-300">
                 <input type="checkbox" name="recordar_destino" defaultChecked className="accent-ambar-500" />
                 Asociar {enMinuscula(propuesta.destinoTexto)} a esa cuenta
@@ -174,19 +180,27 @@ export function FormularioRevision({
 
         {cruzaMonedas && (
           <div>
-            <label className="etiqueta" htmlFor={`tc-${eventoId}`}>
-              Tipo de cambio ({origen!.moneda} → {destino!.moneda})
+            <label className="etiqueta" htmlFor={`recibido-${eventoId}`}>
+              ¿Cuánto llegó a {destino!.nombre}? ({destino!.moneda})
             </label>
             <input
-              id={`tc-${eventoId}`}
-              name="tipo_cambio"
+              id={`recibido-${eventoId}`}
+              name="monto_recibido"
               type="number"
-              step="0.0001"
-              min="0"
+              step="0.01"
+              min="0.01"
               required
               inputMode="decimal"
+              value={recibido}
+              onChange={(e) => setRecibido(e.target.value)}
               className="campo cifra"
             />
+            {Number(recibido) > 0 && (
+              <p className="cifra mt-1.5 text-xs text-niebla-500">
+                Tipo de cambio:{" "}
+                {tipoCambioLegible(Number(recibido) / datos.monto, origen!.moneda, destino!.moneda)}
+              </p>
+            )}
           </div>
         )}
 

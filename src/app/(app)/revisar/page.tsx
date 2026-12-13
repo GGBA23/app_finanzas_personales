@@ -72,6 +72,7 @@ export default async function PaginaRevisar() {
                     destinoResuelto,
                     origenTexto: describirReferencia(datos.origen),
                     destinoTexto: datos.destino ? describirReferencia(datos.destino) : null,
+                    casaDeCambio: p.casaDeCambio,
                   }}
                 />
               </article>

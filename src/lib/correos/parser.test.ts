@@ -159,3 +159,27 @@ test("montos y fechas", () => {
   assert.equal(leerFecha("1 de enero de 2027 - 12:05 PM"), "2027-01-01T12:05:00-05:00");
   assert.equal(leerFecha("30 de setiembre de 2027 - 09:00 a. m."), "2027-09-30T09:00:00-05:00");
 });
+
+test("operaciones anteriores a la creación de la cuenta no se registran", async () => {
+  const { anteriorAlSaldoInicial } = await import("./saldo-inicial.ts");
+  const ctx = {
+    cuentas: [
+      { id: 1, nombre: "Soles", creado_en: "2026-12-13T20:10:00+00:00" },
+      { id: 2, nombre: "Dólares", creado_en: "2026-12-01T00:00:00+00:00" },
+    ],
+  };
+  const antes = { cuentaId: 1, destinoId: null, fecha: "2026-12-12T14:33:00-05:00" };
+  const despues = { cuentaId: 1, destinoId: null, fecha: "2026-12-13T16:00:00-05:00" };
+  assert.match(anteriorAlSaldoInicial(antes, ctx) ?? "", /Soles/);
+  assert.equal(anteriorAlSaldoInicial(despues, ctx), null);
+  // En una transferencia basta con que una de las dos cuentas sea posterior.
+  assert.match(anteriorAlSaldoInicial({ cuentaId: 2, destinoId: 1, fecha: antes.fecha }, ctx) ?? "", /Soles/);
+});
+
+test("casas de cambio por nombre del destinatario", async () => {
+  const { casaDeCambio } = await import("./casas-cambio.ts");
+  assert.equal(casaDeCambio("Kambista S."), "Kambista");
+  assert.equal(casaDeCambio("KAMBISTA SAC"), "Kambista");
+  assert.equal(casaDeCambio("Perez Rojas Ana M."), null);
+  assert.equal(casaDeCambio(null), null);
+});

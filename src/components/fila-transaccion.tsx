@@ -1,4 +1,4 @@
-import { money, fechaCorta } from "@/lib/formato";
+import { money, fechaCorta, tipoCambioLegible } from "@/lib/formato";
 import type { Moneda } from "@/lib/tipos";
 import type { TransaccionConRelaciones } from "@/lib/datos";
 
@@ -50,11 +50,8 @@ export function FilaTransaccion({
         </p>
         {t.tipo === "transferencia" && t.tipo_cambio && (
           <p className="cifra text-xs text-niebla-700">
-            TC {t.tipo_cambio} →{" "}
-            {money(
-              t.monto * t.tipo_cambio,
-              (t.cuenta_destino?.moneda ?? t.moneda) as Moneda,
-            )}
+            → {money(t.monto * t.tipo_cambio, (t.cuenta_destino?.moneda ?? t.moneda) as Moneda)} ·{" "}
+            {tipoCambioLegible(t.tipo_cambio, t.moneda, t.cuenta_destino?.moneda ?? t.moneda)}
           </p>
         )}
       </div>

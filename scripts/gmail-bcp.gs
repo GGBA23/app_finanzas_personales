@@ -8,9 +8,12 @@
  * 2. Configuración del proyecto (engranaje) → Propiedades del script → agrega:
  *      URL_INGESTA    https://TU-APP.vercel.app/api/ingesta/correo
  *      INGESTA_TOKEN  (el mismo valor que INGESTA_TOKEN en Vercel)
- * 3. Ejecuta `probar` y acepta los permisos (leer Gmail, conectarse a internet).
+ * 3. Configuración del proyecto → marca "Mostrar el archivo de manifiesto" y
+ *    reemplaza appsscript.json por scripts/appsscript.json: así el script pide
+ *    solo LEER el correo (sin ese archivo Google pide leer, enviar y borrar).
+ * 4. Ejecuta `probar` y acepta los permisos (leer Gmail, conectarse a internet).
  *    Revisa el registro: debe mostrar la respuesta de la app por cada correo.
- * 4. Ejecuta `instalar` para que corra solo cada 10 minutos.
+ * 5. Ejecuta `instalar` para que corra solo cada 10 minutos.
  *
  * No modifica ni borra tus correos. Si un envío falla, lo reintenta en la
  * siguiente corrida; la app ignora los correos que ya recibió.
