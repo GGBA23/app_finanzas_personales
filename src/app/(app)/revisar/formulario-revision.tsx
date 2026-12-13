@@ -1,0 +1,256 @@
+"use client";
+
+import { useActionState, useState } from "react";
+import { confirmarEvento, descartarEvento, type EstadoRevision } from "./acciones";
+import { money, fechaLarga } from "@/lib/formato";
+import type { DatosCorreo } from "@/lib/correos/parser";
+import type { Categoria, Cuenta, Moneda, TipoTransaccion } from "@/lib/tipos";
+
+const enMinuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
+
+const INICIAL: EstadoRevision = { ok: false, error: null, mensaje: null };
+
+const ETIQUETA_FORMATO: Record<DatosCorreo["formato"], string> = {
+  consumo_debito: "Consumo con tarjeta de débito",
+  transferencia_terceros: "Transferencia a terceros",
+  transferencia_propia: "Transferencia entre mis cuentas",
+};
+
+export type PropuestaCliente = {
+  tipo: TipoTransaccion;
+  cuentaId: number | null;
+  destinoId: number | null;
+  categoriaId: number | null;
+  origenResuelto: boolean;
+  destinoResuelto: boolean;
+  origenTexto: string;
+  destinoTexto: string | null;
+};
+
+export function FormularioRevision({
+  eventoId,
+  datos,
+  motivo,
+  propuesta,
+  cuentas,
+  categorias,
+}: {
+  eventoId: number;
+  datos: DatosCorreo;
+  motivo: string | null;
+  propuesta: PropuestaCliente;
+  cuentas: Cuenta[];
+  categorias: Categoria[];
+}) {
+  const [estado, accion, enviando] = useActionState(confirmarEvento, INICIAL);
+  const [tipo, setTipo] = useState<TipoTransaccion>(propuesta.tipo);
+  const [cuentaId, setCuentaId] = useState(propuesta.cuentaId);
+  const [destinoId, setDestinoId] = useState(propuesta.destinoId);
+
+  const activas = cuentas.filter((c) => c.activa);
+  // Los 3 formatos actuales salen de una cuenta bancaria (no efectivo ni tarjeta de crédito).
+  const origenes = activas.filter((c) => c.tipo === "debito" || c.tipo === "ahorro");
+  const origen = activas.find((c) => c.id === cuentaId);
+  const destino = activas.find((c) => c.id === destinoId);
+  const cruzaMonedas = tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda;
+  const puedeElegirTipo = datos.formato === "transferencia_terceros";
+
+  if (estado.ok) {
+    return (
+      <p className="px-5 py-4 text-sm text-menta-400" role="status">
+        {estado.mensaje}
+      </p>
+    );
+  }
+
+  return (
+    <div className="p-5">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="truncate font-medium text-niebla-100">
+            {datos.contraparte ?? ETIQUETA_FORMATO[datos.formato]}
+          </p>
+          <p className="text-xs text-niebla-500">
+            {ETIQUETA_FORMATO[datos.formato]} · {fechaLarga(datos.fecha)}
+          </p>
+        </div>
+        <p className="cifra shrink-0 font-display text-xl font-semibold text-niebla-100">
+          {money(datos.monto, datos.moneda as Moneda)}
+        </p>
+      </div>
+
+      {motivo && (
+        <p className="mt-3 rounded-xl border border-ambar-500/30 bg-ambar-500/10 px-3.5 py-2.5 text-sm text-ambar-300">
+          {motivo}
+        </p>
+      )}
+
+      <form action={accion} className="mt-4 space-y-4">
+        <input type="hidden" name="evento_id" value={eventoId} />
+        <input type="hidden" name="tipo" value={tipo} />
+
+        {puedeElegirTipo && (
+          <div className="grid grid-cols-2 gap-2" role="group" aria-label="Tipo de movimiento">
+            {(
+              [
+                ["gasto", "Gasto a un tercero"],
+                ["transferencia", "A una cuenta mía"],
+              ] as const
+            ).map(([valor, etiqueta]) => (
+              <button
+                key={valor}
+                type="button"
+                onClick={() => setTipo(valor)}
+                aria-pressed={tipo === valor}
+                className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
+                  tipo === valor
+                    ? "border-ambar-500/60 bg-ambar-500/15 text-ambar-300"
+                    : "border-white/10 bg-tinta-850 text-niebla-500 hover:bg-white/5"
+                }`}
+              >
+                {etiqueta}
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div>
+          <label className="etiqueta" htmlFor={`origen-${eventoId}`}>
+            {tipo === "transferencia" ? "Desde" : "Cuenta"} · {propuesta.origenTexto}
+          </label>
+          <select
+            id={`origen-${eventoId}`}
+            name="cuenta_id"
+            value={cuentaId ?? ""}
+            onChange={(e) => setCuentaId(Number(e.target.value) || null)}
+            required
+            className="campo"
+          >
+            <option value="">Elige la cuenta…</option>
+            {origenes.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.nombre} ({c.moneda})
+              </option>
+            ))}
+          </select>
+          {!propuesta.origenResuelto && (
+            <label className="mt-2 flex items-center gap-2 text-sm text-niebla-300">
+              <input type="checkbox" name="recordar_origen" defaultChecked className="accent-ambar-500" />
+              Asociar {enMinuscula(propuesta.origenTexto)} a esta cuenta
+            </label>
+          )}
+        </div>
+
+        {tipo === "transferencia" && (
+          <div>
+            <label className="etiqueta" htmlFor={`destino-${eventoId}`}>
+              Hacia{propuesta.destinoTexto ? ` · ${propuesta.destinoTexto}` : ""}
+            </label>
+            <select
+              id={`destino-${eventoId}`}
+              name="cuenta_destino_id"
+              value={destinoId ?? ""}
+              onChange={(e) => setDestinoId(Number(e.target.value) || null)}
+              required
+              className="campo"
+            >
+              <option value="">Elige la cuenta…</option>
+              {activas
+                .filter((c) => c.id !== cuentaId)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre} ({c.moneda})
+                  </option>
+                ))}
+            </select>
+            {!propuesta.destinoResuelto && propuesta.destinoTexto && (
+              <label className="mt-2 flex items-center gap-2 text-sm text-niebla-300">
+                <input type="checkbox" name="recordar_destino" defaultChecked className="accent-ambar-500" />
+                Asociar {enMinuscula(propuesta.destinoTexto)} a esa cuenta
+              </label>
+            )}
+          </div>
+        )}
+
+        {cruzaMonedas && (
+          <div>
+            <label className="etiqueta" htmlFor={`tc-${eventoId}`}>
+              Tipo de cambio ({origen!.moneda} → {destino!.moneda})
+            </label>
+            <input
+              id={`tc-${eventoId}`}
+              name="tipo_cambio"
+              type="number"
+              step="0.0001"
+              min="0"
+              required
+              inputMode="decimal"
+              className="campo cifra"
+            />
+          </div>
+        )}
+
+        {tipo === "gasto" && (
+          <div>
+            <label className="etiqueta" htmlFor={`categoria-${eventoId}`}>
+              Categoría
+            </label>
+            <select
+              id={`categoria-${eventoId}`}
+              name="categoria_id"
+              defaultValue={propuesta.categoriaId ?? ""}
+              required
+              className="campo"
+            >
+              <option value="">Elige una categoría…</option>
+              {categorias
+                .filter((c) => c.tipo === "gasto")
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.nombre}
+                  </option>
+                ))}
+            </select>
+            {datos.contraparte && !propuesta.categoriaId && (
+              <div className="mt-2 space-y-2">
+                <label className="flex items-center gap-2 text-sm text-niebla-300">
+                  <input type="checkbox" name="recordar_regla" defaultChecked className="accent-ambar-500" />
+                  Usar siempre esta categoría cuando el texto contenga:
+                </label>
+                <input
+                  name="patron"
+                  defaultValue={datos.contraparte}
+                  aria-label="Texto de la regla"
+                  className="campo text-sm"
+                />
+                <p className="text-xs text-niebla-700">
+                  Puedes acortarlo: con &quot;OXXO&quot; aplica a todas las tiendas OXXO.
+                </p>
+              </div>
+            )}
+          </div>
+        )}
+
+        {estado.error && (
+          <p className="rounded-xl border border-rosa-600/40 bg-rosa-600/10 px-3.5 py-3 text-sm text-rosa-400">
+            {estado.error}
+          </p>
+        )}
+
+        <div className="flex gap-3">
+          <button
+            type="submit"
+            formAction={descartarEvento}
+            formNoValidate
+            className="btn-secundario flex-1 text-sm"
+          >
+            Descartar
+          </button>
+          <button type="submit" className="btn-primario flex-1 text-sm" disabled={enviando}>
+            {enviando ? "Registrando…" : "Registrar"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}

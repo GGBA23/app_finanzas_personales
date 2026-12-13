@@ -1,0 +1,161 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { htmlATexto, leerCorreoBCP, leerFecha, leerMonto } from "./parser.ts";
+
+/** Reproduce la estructura del correo del BCP: tabla de filas etiqueta | valor. */
+function correo(titular: string, filas: [string, string][]) {
+  const cuerpo = filas
+    .map(
+      ([etiqueta, valor]) =>
+        `<tr><td style="font-size:12px">${etiqueta}</td><td align="right"><b>${valor}</b></td></tr>`,
+    )
+    .join("\n");
+  return `<html><head><style>td{color:#333}</style></head><body>
+    <table><tr><td><img alt="BCP"></td></tr>
+    <tr><td>Hola <b>Cliente Ejemplo</b>,</td></tr>
+    <tr><td><h2>${titular}</h2></td></tr>
+    <tr><td>Por tu seguridad, te enviamos los <b>datos de tu operaci&oacute;n</b>.</td></tr>
+    ${cuerpo}
+    <tr><td>&iquest;No reconoces esta operaci&oacute;n? Comun&iacute;cate al (01) 311-9898 anexo *225</td></tr>
+    </table></body></html>`;
+}
+
+const CONSUMO_DEBITO = correo(
+  "Realizaste un consumo de <b>S/ 8.20</b> con tu <b>Tarjeta de D&eacute;bito BCP</b> en <b>OXXO VELASQUEZ</b>.",
+  [
+    ["Monto", ""],
+    ["Total del consumo", "S/ 8.20"],
+    ["Datos de la operaci&oacute;n", ""],
+    ["Operaci&oacute;n realizada", "Consumo Tarjeta de D&eacute;bito"],
+    ["Fecha y hora", "12 de diciembre de 2026 - 02:33 PM"],
+    ["N&uacute;mero de Tarjeta de D&eacute;bito", "****4821"],
+    ["Empresa", "OXXO VELASQUEZ"],
+    ["N&uacute;mero de operaci&oacute;n", "01112233"],
+  ],
+);
+
+const TRANSFERENCIA_TERCEROS = correo(
+  "Realizaste una transferencia de <b>S/ 100.00</b> desde tu <b>Clasica.</b>",
+  [
+    ["Montos", ""],
+    ["Monto transferido", "S/ 100.00"],
+    ["Datos de la operaci&oacute;n", ""],
+    ["Operaci&oacute;n realizada", "Transferencia a terceros BCP"],
+    ["Fecha y hora", "12 de Diciembre de 2026 - 04:17 PM"],
+    ["Enviado a", "Perez Rojas Ana M.<br>**** 3307<br>Moneda Soles"],
+    ["Desde", "Clasica<br>**** 7310<br>Moneda Soles"],
+    ["Mensaje", ""],
+    ["Canal", "Banca M&oacute;vil BCP"],
+    ["N&uacute;mero de operaci&oacute;n", "02223344"],
+  ],
+);
+
+const TRANSFERENCIA_PROPIA = correo(
+  "Realizaste una transferencia de <b>S/ 100.00</b> desde tu <b>Clasica.</b>",
+  [
+    ["Montos", ""],
+    ["Monto transferido", "S/ 100.00"],
+    ["Datos de la operaci&oacute;n", ""],
+    ["Operaci&oacute;n realizada", "Transferencia entre mis cuentas"],
+    ["Fecha y hora", "12 de Diciembre de 2026 - 03:05 PM"],
+    ["Desde", "Clasica<br>**** 7310"],
+    ["Enviado a", "Clasica<br>**** 6652"],
+    ["Canal", "Banca M&oacute;vil BCP"],
+    ["N&uacute;mero de operaci&oacute;n", "03334455"],
+  ],
+);
+
+test("consumo con tarjeta de débito", () => {
+  const r = leerCorreoBCP(htmlATexto(CONSUMO_DEBITO));
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.deepEqual(r.datos, {
+    formato: "consumo_debito",
+    operacion: "Consumo Tarjeta de Débito",
+    monto: 8.2,
+    moneda: "PEN",
+    fecha: "2026-12-12T14:33:00-05:00",
+    numeroOperacion: "01112233",
+    origen: { tipo: "tarjeta_debito", digitos: "4821", nombre: null, moneda: null },
+    destino: null,
+    contraparte: "OXXO VELASQUEZ",
+  });
+});
+
+test("transferencia a terceros", () => {
+  const r = leerCorreoBCP(htmlATexto(TRANSFERENCIA_TERCEROS));
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.equal(r.datos.formato, "transferencia_terceros");
+  assert.equal(r.datos.monto, 100);
+  assert.equal(r.datos.fecha, "2026-12-12T16:17:00-05:00");
+  assert.equal(r.datos.numeroOperacion, "02223344");
+  // "desde tu Clasica." del titular no debe confundirse con la etiqueta "Desde".
+  assert.deepEqual(r.datos.origen, {
+    tipo: "cuenta",
+    digitos: "7310",
+    nombre: "Clasica",
+    moneda: "PEN",
+  });
+  assert.deepEqual(r.datos.destino, {
+    tipo: "cuenta",
+    digitos: "3307",
+    nombre: "Perez Rojas Ana M.",
+    moneda: "PEN",
+  });
+  assert.equal(r.datos.contraparte, "Perez Rojas Ana M.");
+});
+
+test("transferencia entre mis cuentas", () => {
+  const r = leerCorreoBCP(htmlATexto(TRANSFERENCIA_PROPIA));
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.equal(r.datos.formato, "transferencia_propia");
+  assert.equal(r.datos.origen.digitos, "7310");
+  assert.equal(r.datos.destino?.digitos, "6652");
+  assert.equal(r.datos.contraparte, null);
+  assert.equal(r.datos.fecha, "2026-12-12T15:05:00-05:00");
+});
+
+test("el mismo correo en texto plano (getPlainBody de Gmail)", () => {
+  const plano = `Hola Cliente Ejemplo,
+Realizaste un consumo de S/ 8.20 con tu Tarjeta de Débito BCP en OXXO VELASQUEZ.
+Por tu seguridad, te enviamos los datos de tu operación.
+Monto
+Total del consumo
+S/ 8.20
+Datos de la operación
+Operación realizada
+Consumo Tarjeta de Débito
+Fecha y hora
+12 de diciembre de 2026 - 02:33 PM
+Número de Tarjeta de Débito
+****4821
+Empresa
+OXXO VELASQUEZ
+Número de operación
+01112233`;
+  const r = leerCorreoBCP(plano);
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.equal(r.datos.origen.digitos, "4821");
+  assert.equal(r.datos.contraparte, "OXXO VELASQUEZ");
+});
+
+test("formato desconocido no inventa datos", () => {
+  const r = leerCorreoBCP(
+    htmlATexto(
+      correo("Recibiste un abono", [
+        ["Operaci&oacute;n realizada", "Abono por Planilla"],
+        ["Monto", "S/ 3,500.00"],
+      ]),
+    ),
+  );
+  assert.equal(r.ok, false);
+  assert.match(!r.ok ? r.motivo : "", /no reconocido/);
+});
+
+test("montos y fechas", () => {
+  assert.deepEqual(leerMonto("S/ 1,234.50"), { monto: 1234.5, moneda: "PEN" });
+  assert.deepEqual(leerMonto("US$ 20.00"), { monto: 20, moneda: "USD" });
+  assert.equal(leerMonto("S/ 0.00"), null);
+  assert.equal(leerFecha("1 de enero de 2027 - 12:05 AM"), "2027-01-01T00:05:00-05:00");
+  assert.equal(leerFecha("1 de enero de 2027 - 12:05 PM"), "2027-01-01T12:05:00-05:00");
+  assert.equal(leerFecha("30 de setiembre de 2027 - 09:00 a. m."), "2027-09-30T09:00:00-05:00");
+});

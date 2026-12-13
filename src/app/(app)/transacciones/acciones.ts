@@ -1,0 +1,133 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { createClient } from "@/lib/supabase/server";
+import { obtenerCreditoDeCuenta, obtenerCuentas } from "@/lib/datos";
+import { advertenciaCredito, validarTransaccion } from "@/lib/validaciones";
+import type { TipoTransaccion } from "@/lib/tipos";
+
+export type EstadoTransaccion = {
+  ok: boolean;
+  errores: string[];
+  advertencia: string | null;
+};
+
+function numeroOpcional(v: FormDataEntryValue | null): number | null {
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+export async function crearTransaccion(
+  _previo: EstadoTransaccion,
+  formData: FormData,
+): Promise<EstadoTransaccion> {
+  const tipo = String(formData.get("tipo") ?? "") as TipoTransaccion;
+  const cuentaId = numeroOpcional(formData.get("cuenta_id"));
+  const cuentaDestinoId =
+    tipo === "transferencia" ? numeroOpcional(formData.get("cuenta_destino_id")) : null;
+  const categoriaId =
+    tipo === "transferencia" ? null : numeroOpcional(formData.get("categoria_id"));
+  const monto = numeroOpcional(formData.get("monto"));
+  const tipoCambioBruto = numeroOpcional(formData.get("tipo_cambio"));
+  const fechaLocal = String(formData.get("fecha") ?? "").trim();
+  const descripcion = String(formData.get("descripcion") ?? "").trim() || null;
+
+  if (!["ingreso", "gasto", "transferencia"].includes(tipo)) {
+    return { ok: false, errores: ["Elige el tipo de movimiento."], advertencia: null };
+  }
+
+  // Las cuentas se releen del servidor: no se confía en lo que llegó del cliente.
+  const cuentas = await obtenerCuentas();
+  const origen = cuentas.find((c) => c.id === cuentaId) ?? null;
+  const destino = cuentas.find((c) => c.id === cuentaDestinoId) ?? null;
+
+  const mismaMoneda = origen && destino && origen.moneda === destino.moneda;
+  const tipoCambio =
+    tipo === "transferencia" && !mismaMoneda ? tipoCambioBruto : null;
+
+  const { errores } = validarTransaccion(
+    {
+      tipo,
+      cuenta_id: cuentaId,
+      cuenta_destino_id: cuentaDestinoId,
+      categoria_id: categoriaId,
+      monto,
+      tipo_cambio: tipoCambio,
+      fecha: fechaLocal || null,
+    },
+    cuentas,
+  );
+
+  // La categoría debe corresponder al tipo (una categoría de gasto no va en un ingreso).
+  if (categoriaId && errores.length === 0) {
+    const supabase = await createClient();
+    const { data: categoria } = await supabase
+      .from("categorias")
+      .select("tipo")
+      .eq("id", categoriaId)
+      .maybeSingle();
+    if (!categoria) errores.push("La categoría elegida ya no existe.");
+    else if (categoria.tipo !== tipo)
+      errores.push(`Esa categoría es de ${categoria.tipo}, no de ${tipo}.`);
+  }
+
+  if (errores.length > 0 || !origen || monto === null) {
+    return { ok: false, errores: errores.length ? errores : ["Revisa los datos."], advertencia: null };
+  }
+
+  // Regla 6.5: el exceso de crédito advierte, nunca bloquea.
+  let advertencia: string | null = null;
+  if (tipo === "gasto" && origen.tipo === "tarjeta_credito") {
+    const credito = await obtenerCreditoDeCuenta(origen.id);
+    if (credito) {
+      advertencia = advertenciaCredito(
+        monto,
+        Number(credito.credito_disponible),
+        origen.nombre,
+      );
+    }
+  }
+
+  const supabase = await createClient();
+  const { error } = await supabase.from("transacciones").insert({
+    tipo,
+    cuenta_id: origen.id,
+    cuenta_destino_id: tipo === "transferencia" ? cuentaDestinoId : null,
+    categoria_id: categoriaId,
+    monto,
+    // Regla 5: la transacción se registra en la moneda de la cuenta de origen.
+    moneda: origen.moneda,
+    tipo_cambio: tipoCambio,
+    fecha: new Date(fechaLocal).toISOString(),
+    descripcion,
+    origen_registro: "manual",
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      errores: [`No se pudo registrar el movimiento: ${error.message}`],
+      advertencia: null,
+    };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/cuentas");
+  revalidatePath("/transacciones");
+
+  return { ok: true, errores: [], advertencia };
+}
+
+export async function eliminarTransaccion(formData: FormData) {
+  const id = Number(formData.get("id"));
+  if (!Number.isFinite(id)) return;
+
+  const supabase = await createClient();
+  await supabase.from("transacciones").delete().eq("id", id);
+
+  revalidatePath("/");
+  revalidatePath("/cuentas");
+  revalidatePath("/transacciones");
+}

@@ -1,0 +1,140 @@
+import {
+  obtenerCategorias,
+  obtenerCuentas,
+  obtenerEventosPorRevisar,
+  obtenerReglas,
+} from "@/lib/datos";
+import { createClient } from "@/lib/supabase/server";
+import { cargarContexto, describirReferencia, proponer } from "@/lib/correos/procesar";
+import { fechaLarga } from "@/lib/formato";
+import { EstadoVacio } from "@/components/estado-vacio";
+import { FormularioRevision } from "./formulario-revision";
+import { descartarEvento, eliminarRegla } from "./acciones";
+
+export const dynamic = "force-dynamic";
+
+export default async function PaginaRevisar() {
+  const [eventos, cuentas, categorias, reglas] = await Promise.all([
+    obtenerEventosPorRevisar(),
+    obtenerCuentas(),
+    obtenerCategorias(),
+    obtenerReglas(),
+  ]);
+
+  const legibles = eventos.filter((e) => e.estado === "pendiente" && e.datos);
+  const ilegibles = eventos.filter((e) => e.estado === "error" || !e.datos);
+
+  const ctx = legibles.length ? await cargarContexto(await createClient()) : null;
+
+  return (
+    <>
+      <header className="mb-7">
+        <p className="text-sm text-niebla-500">
+          {eventos.length} {eventos.length === 1 ? "correo" : "correos"} por revisar
+        </p>
+        <h1 className="mt-1 text-3xl md:text-4xl">Por revisar</h1>
+        <p className="mt-2 max-w-xl text-sm text-niebla-500">
+          Correos del banco que no se pudieron registrar solos. Lo que confirmes
+          aquí (un número de cuenta, una categoría) se recuerda para los siguientes.
+        </p>
+      </header>
+
+      {eventos.length === 0 && (
+        <EstadoVacio
+          titulo="Nada pendiente"
+          detalle="Todos los correos recibidos se registraron solos."
+        />
+      )}
+
+      {legibles.length > 0 && ctx && (
+        <section className="mb-10 space-y-4">
+          {legibles.map((e) => {
+            const datos = e.datos!;
+            const p = proponer(datos, ctx);
+            const origenResuelto = p.cuentaId !== null;
+            const destinoResuelto = p.destinoId !== null;
+            return (
+              <article key={e.id} className="panel overflow-hidden">
+                <FormularioRevision
+                  // Si otro correo enseñó algo nuevo, la propuesta cambia y el formulario se reinicia con ella.
+                  key={`${p.cuentaId}-${p.destinoId}-${p.categoriaId}`}
+                  eventoId={e.id}
+                  datos={datos}
+                  motivo={e.motivo}
+                  cuentas={cuentas}
+                  categorias={categorias}
+                  propuesta={{
+                    tipo: p.tipo,
+                    cuentaId: p.cuentaId,
+                    destinoId: p.destinoId,
+                    categoriaId: p.categoriaId,
+                    origenResuelto,
+                    destinoResuelto,
+                    origenTexto: describirReferencia(datos.origen),
+                    destinoTexto: datos.destino ? describirReferencia(datos.destino) : null,
+                  }}
+                />
+              </article>
+            );
+          })}
+        </section>
+      )}
+
+      {ilegibles.length > 0 && (
+        <section className="mb-10">
+          <h2 className="mb-1 text-xl">No se pudieron leer</h2>
+          <p className="mb-3 text-sm text-niebla-500">
+            Formatos de correo que la app todavía no conoce. Si son movimientos
+            reales, regístralos a mano y envía un ejemplo para agregar el formato.
+          </p>
+          <ul className="panel divide-y divide-white/6">
+            {ilegibles.map((e) => (
+              <li key={e.id} className="flex items-start justify-between gap-3 px-4 py-3.5">
+                <div className="min-w-0">
+                  <p className="truncate font-medium text-niebla-100">{e.asunto ?? "Sin asunto"}</p>
+                  <p className="text-xs text-niebla-500">
+                    {e.recibido_en ? fechaLarga(e.recibido_en) : ""} · {e.motivo}
+                  </p>
+                </div>
+                <form action={descartarEvento}>
+                  <input type="hidden" name="evento_id" value={e.id} />
+                  <button type="submit" className="btn-fantasma text-xs">
+                    Descartar
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h2 className="mb-1 text-xl">Reglas de categoría</h2>
+        <p className="mb-3 text-sm text-niebla-500">
+          Si el comercio o destinatario contiene el texto, se usa esa categoría.
+          Se crean al confirmar un correo aquí arriba.
+        </p>
+        {reglas.length === 0 ? (
+          <p className="text-sm text-niebla-700">Todavía no hay reglas.</p>
+        ) : (
+          <ul className="panel divide-y divide-white/6">
+            {reglas.map((r) => (
+              <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <p className="min-w-0 truncate text-sm">
+                  <span className="font-medium text-niebla-100">&quot;{r.patron}&quot;</span>
+                  <span className="text-niebla-500"> → {r.categoria?.nombre ?? "—"}</span>
+                </p>
+                <form action={eliminarRegla}>
+                  <input type="hidden" name="id" value={r.id} />
+                  <button type="submit" className="btn-fantasma text-xs">
+                    Quitar
+                  </button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+    </>
+  );
+}

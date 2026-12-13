@@ -1,36 +1,126 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Finanzas personales
 
-## Getting Started
+Interfaz web para registrar cuentas y movimientos sobre el esquema de
+`esquema_finanzas_personales.sql`. Next.js 16 (App Router) + Tailwind v4 +
+Supabase. Pensada mobile-first y desplegable en el plan gratuito de Vercel.
 
-First, run the development server:
+Proyecto independiente: no comparte credenciales, esquema ni convenciones con
+ninguna otra base o infraestructura.
+
+## Puesta en marcha
+
+### 1. Variables de entorno
+
+Copia tus llaves desde Supabase (**Settings → API**) a `.env.local`:
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://xxxxxxxx.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOi...
+```
+
+### 2. Seguridad de la base (obligatorio antes de usarla de verdad)
+
+El esquema base crea las tablas **sin Row Level Security**. Como la anon key
+viaja en el navegador, sin RLS cualquiera con la URL del proyecto puede leer y
+escribir tus datos. Ejecuta una vez, en el SQL Editor de Supabase:
+
+`sql/01-rls-y-vistas.sql`
+
+Además de activar RLS, ese script pone las vistas en `security_invoker` para
+que respeten las políticas de las tablas.
+
+### 3. Usuario
+
+La app no tiene registro: es de un solo dueño. Crea tu usuario en Supabase →
+**Authentication → Users → Add user**, con correo y contraseña, y marca el
+correo como confirmado.
+
+### 4. Correr
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## Estructura
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+```
+src/
+  proxy.ts                  Guarda de sesión (en Next 16 reemplaza a middleware.ts)
+  lib/
+    supabase/client.ts      Cliente de navegador
+    supabase/server.ts      Cliente de servidor (cookies, @supabase/ssr)
+    tipos.ts                Tipos del dominio, espejo del esquema SQL
+    datos.ts                Lecturas: cuentas, categorías, vistas, movimientos
+    validaciones.ts         Reglas de la sección 6 del documento de negocio
+    formato.ts              Montos, monedas y fechas
+  app/
+    login/                  Auth con correo y contraseña
+    (app)/                  Rutas protegidas: resumen, cuentas, movimientos
+sql/01-rls-y-vistas.sql     RLS + vistas security_invoker
+```
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Decisiones que conviene tener presentes
 
-## Learn More
+- **El saldo nunca se guarda.** Todo sale de `vw_saldos_cuentas` y
+  `vw_credito_disponible`. Si corriges o borras un movimiento, el saldo se
+  recalcula solo.
+- **No se consolidan monedas.** El resumen muestra un total por moneda, nunca
+  una suma cruzada (regla 5).
+- **La moneda del movimiento la fija la cuenta de origen**, no el usuario.
+- **El exceso de crédito advierte, no bloquea** (regla 6.5): el gasto se
+  registra y la app muestra el aviso al volver al historial.
+- **Las validaciones viven en `lib/validaciones.ts`** y corren dos veces: en el
+  formulario y en el server action, que relee las cuentas de la base en vez de
+  confiar en lo que llegó del cliente. Los `check constraints` son la tercera
+  barrera.
 
-To learn more about Next.js, take a look at the following resources:
+### Dos límites heredados de las vistas
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Las vistas del esquema solo contemplan la tarjeta de crédito como destino de
+un pago y como origen de gastos. Por eso el formulario bloquea dos casos que la
+base sí aceptaría, pero que dejarían el crédito disponible mal calculado:
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+- **Transferir desde** una tarjeta (adelanto de efectivo).
+- Registrar un **ingreso** en una tarjeta (por ejemplo, un reembolso).
 
-## Deploy on Vercel
+Si alguno de los dos te hace falta, hay que ampliar primero las vistas.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Automatización por correo (BCP)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Los correos de notificación del BCP se convierten en movimientos solos:
+
+```
+Gmail ──(Apps Script, cada 10 min)──► POST /api/ingesta/correo ──► eventos_entrada ──► transacciones
+                                                                        │
+                                                                        └─ si falta algo ─► /revisar
+```
+
+- **Formatos que lee hoy:** consumo con tarjeta de débito, transferencia a terceros
+  y transferencia entre mis cuentas ([src/lib/correos/parser.ts](src/lib/correos/parser.ts),
+  con tests en `npm test`). Un formato desconocido no se registra: queda en "Por revisar".
+- **Qué cuenta es:** por los últimos 4 dígitos que registras en cada cuenta
+  ("Números asociados"). La base impide asociar el mismo número a dos cuentas.
+- **Qué categoría:** por reglas de texto sobre el comercio o destinatario
+  ("OXXO" → Comida). Se crean al confirmar un correo en "Por revisar".
+- **Transferencia a terceros:** si el destino es una cuenta tuya registrada, se guarda
+  como transferencia; si no, como gasto.
+- **Nunca adivina.** Cuenta sin asociar, categoría sin regla o moneda distinta →
+  el correo queda pendiente con el motivo. Duplicados: el número de operación y el id
+  de Gmail son únicos.
+
+### Puesta en marcha
+
+1. Ejecuta `sql/02-automatizacion-correos.sql` en el SQL Editor.
+2. En `.env.local` (y en Vercel) completa `SUPABASE_SECRET_KEY` con la **secret key**
+   de Supabase. Solo la usa el endpoint de ingesta, que no tiene sesión de usuario.
+   `INGESTA_TOKEN` ya viene generado en `.env.local`; usa el mismo valor en Vercel.
+3. En cada cuenta, registra sus números asociados (Cuentas → nombre de la cuenta).
+4. Despliega en Vercel e instala `scripts/gmail-bcp.gs` en
+   [script.google.com](https://script.google.com) siguiendo las instrucciones
+   del propio archivo. Apps Script necesita la URL pública: no puede llamar a localhost.
+
+## Fuera de alcance por ahora
+
+Bot de Telegram, ciclo de facturación de tarjeta,
+conversión automática de tipo de cambio, presupuestos por categoría. La tabla
+`recurrencias` existe en la base pero todavía no se usa desde la app.

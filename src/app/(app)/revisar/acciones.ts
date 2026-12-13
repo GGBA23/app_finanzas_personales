@@ -1,0 +1,165 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "@/lib/supabase/server";
+import {
+  cargarContexto,
+  describirReferencia,
+  procesarPendientes,
+  registrar,
+} from "@/lib/correos/procesar";
+import type { ReferenciaCuenta } from "@/lib/correos/parser";
+import {
+  identificadoresPermitidos,
+  type EventoEntrada,
+  type TipoTransaccion,
+} from "@/lib/tipos";
+
+export type EstadoRevision = {
+  ok: boolean;
+  error: string | null;
+  mensaje: string | null;
+};
+
+function numero(v: FormDataEntryValue | null): number | null {
+  const s = String(v ?? "").trim();
+  if (!s) return null;
+  const n = Number(s);
+  return Number.isFinite(n) ? n : null;
+}
+
+function revalidar() {
+  for (const ruta of ["/", "/revisar", "/transacciones", "/cuentas"]) revalidatePath(ruta);
+}
+
+async function asociarNumero(
+  db: SupabaseClient,
+  ref: ReferenciaCuenta,
+  cuentaId: number,
+): Promise<string | null> {
+  const { data: cuenta } = await db.from("cuentas").select("tipo, nombre").eq("id", cuentaId).single();
+  if (!cuenta) return "La cuenta elegida no existe.";
+  if (!identificadoresPermitidos(cuenta.tipo).includes(ref.tipo)) {
+    return `${describirReferencia(ref)} no se puede asociar a "${cuenta.nombre}" por su tipo de cuenta.`;
+  }
+  const { error } = await db.from("cuenta_identificadores").insert({
+    cuenta_id: cuentaId,
+    tipo: ref.tipo,
+    ultimos_digitos: ref.digitos,
+    banco: "BCP",
+  });
+  if (error?.code === "23505") {
+    return `${describirReferencia(ref)} ya está asociada a otra cuenta. Revísalo en Cuentas.`;
+  }
+  return error ? `No se pudo asociar el número: ${error.message}` : null;
+}
+
+export async function confirmarEvento(
+  _previo: EstadoRevision,
+  formData: FormData,
+): Promise<EstadoRevision> {
+  const falla = (error: string): EstadoRevision => ({ ok: false, error, mensaje: null });
+
+  const eventoId = numero(formData.get("evento_id"));
+  const tipo = String(formData.get("tipo")) as TipoTransaccion;
+  const cuentaId = numero(formData.get("cuenta_id"));
+  const destinoId = tipo === "transferencia" ? numero(formData.get("cuenta_destino_id")) : null;
+  const categoriaId = tipo === "gasto" ? numero(formData.get("categoria_id")) : null;
+  const tipoCambio = numero(formData.get("tipo_cambio"));
+  const recordarOrigen = formData.get("recordar_origen") === "on";
+  const recordarDestino = formData.get("recordar_destino") === "on";
+  const recordarRegla = formData.get("recordar_regla") === "on";
+  const patron = String(formData.get("patron") ?? "").trim();
+
+  if (!eventoId) return falla("Falta el evento.");
+  if (tipo !== "gasto" && tipo !== "transferencia") return falla("Tipo de movimiento inválido.");
+
+  const db = await createClient();
+  const { data } = await db.from("eventos_entrada").select("*").eq("id", eventoId).single();
+  const evento = data as EventoEntrada | null;
+  if (!evento?.datos) return falla("Este correo no tiene datos que registrar.");
+  if (evento.estado === "registrado") return falla("Este correo ya fue registrado.");
+
+  const ctx = await cargarContexto(db);
+
+  if (tipo === "gasto") {
+    const categoria = ctx.categorias.find((c) => c.id === categoriaId);
+    if (!categoria) return falla("Elige una categoría.");
+    if (categoria.tipo !== "gasto") return falla("Esa categoría no es de gasto.");
+  }
+
+  const origen = ctx.cuentas.find((c) => c.id === cuentaId);
+  const destino = ctx.cuentas.find((c) => c.id === destinoId);
+  const cruzaMonedas = tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda;
+
+  // Primero lo que se recuerda: si falla, no se registra nada a medias.
+  if (recordarOrigen && cuentaId) {
+    const error = await asociarNumero(db, evento.datos.origen, cuentaId);
+    if (error) return falla(error);
+  }
+  if (recordarDestino && destinoId && evento.datos.destino) {
+    const error = await asociarNumero(db, evento.datos.destino, destinoId);
+    if (error) return falla(error);
+  }
+  if (recordarRegla && categoriaId && patron.length >= 2) {
+    const { error } = await db
+      .from("reglas_categoria")
+      .upsert({ patron, categoria_id: categoriaId }, { onConflict: "patron" });
+    if (error) return falla(`No se pudo guardar la regla: ${error.message}`);
+  }
+
+  const resultado = await registrar(
+    db,
+    evento,
+    {
+      tipo,
+      cuentaId,
+      destinoId,
+      categoriaId,
+      monto: evento.datos.monto,
+      fecha: evento.datos.fecha,
+      descripcion:
+        evento.datos.formato === "consumo_debito"
+          ? evento.datos.contraparte
+          : tipo === "gasto" && evento.datos.contraparte
+            ? `Transferencia a ${evento.datos.contraparte}`
+            : null,
+    },
+    ctx,
+    cruzaMonedas ? tipoCambio : null,
+  );
+
+  if (resultado.estado !== "registrado") return falla(resultado.motivo ?? "No se pudo registrar.");
+
+  // Lo recién aprendido puede destrabar otros correos pendientes.
+  const { registrados } = await procesarPendientes(db);
+  revalidar();
+  return {
+    ok: true,
+    error: null,
+    mensaje:
+      registrados > 0
+        ? `Registrado. Con lo que guardaste se registraron ${registrados} correo${registrados === 1 ? "" : "s"} más.`
+        : "Registrado.",
+  };
+}
+
+export async function descartarEvento(formData: FormData) {
+  const id = numero(formData.get("evento_id"));
+  if (!id) return;
+  const db = await createClient();
+  await db
+    .from("eventos_entrada")
+    .update({ estado: "descartado", actualizado_en: new Date().toISOString() })
+    .eq("id", id);
+  revalidar();
+}
+
+export async function eliminarRegla(formData: FormData) {
+  const id = numero(formData.get("id"));
+  if (!id) return;
+  const db = await createClient();
+  await db.from("reglas_categoria").delete().eq("id", id);
+  revalidatePath("/revisar");
+}
