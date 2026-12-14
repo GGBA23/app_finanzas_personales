@@ -7,7 +7,7 @@ export default function NuevaCuenta() {
       <header className="mb-7">
         <Link
           href="/cuentas"
-          className="text-sm font-medium text-niebla-500 hover:text-niebla-300"
+          className="text-sm font-medium text-suave hover:text-marino"
         >
           Cuentas
         </Link>

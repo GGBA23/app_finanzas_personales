@@ -43,24 +43,24 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
   return (
     <>
       <header className="mb-7">
-        <Link href="/cuentas" className="text-sm font-medium text-niebla-500 hover:text-niebla-300">
+        <Link href="/cuentas" className="text-sm font-medium text-suave hover:text-marino">
           Cuentas
         </Link>
         <h1 className="mt-1 text-3xl">{cuenta.nombre}</h1>
-        <p className="mt-1 text-sm text-niebla-500">
+        <p className="mt-1 text-sm text-suave">
           {ETIQUETA_TIPO_CUENTA[cuenta.tipo]} · {cuenta.moneda}
           {!cuenta.activa && " · archivada"}
         </p>
       </header>
 
       <section className="panel mb-8 flex items-center justify-between gap-3 px-5 py-4">
-        <span className="flex items-center gap-1 text-sm text-niebla-500">
+        <span className="flex items-center gap-1 text-sm text-suave">
           {esTarjeta ? "Crédito disponible" : "Saldo actual"}
           <BotonSaldos oculto={oculto} />
         </span>
         <span
           className={`cifra font-display text-3xl font-semibold ${
-            !oculto && valor < 0 ? "text-rosa-400" : "text-niebla-100"
+            !oculto && valor < 0 ? "text-gasto" : "text-marino"
           }`}
         >
           {saldo(valor, cuenta.moneda, oculto)}
@@ -70,17 +70,17 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
       {permitidos.length > 0 ? (
         <section>
           <h2 className="mb-1 text-xl">Números asociados</h2>
-          <p className="mb-4 text-sm text-niebla-500">
+          <p className="mb-4 text-sm text-suave">
             Los correos del banco que mencionen estos números se registran solos en esta cuenta.
           </p>
 
           {identificadores.length > 0 && (
-            <ul className="panel mb-4 divide-y divide-white/6">
+            <ul className="panel mb-4 divide-y divide-fondo">
               {identificadores.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
                   <div>
-                    <p className="cifra font-medium text-niebla-100">****{i.ultimos_digitos}</p>
-                    <p className="text-xs text-niebla-500">
+                    <p className="cifra font-medium text-marino">****{i.ultimos_digitos}</p>
+                    <p className="text-xs text-suave">
                       {ETIQUETA_IDENTIFICADOR[i.tipo]} · {i.banco}
                     </p>
                   </div>
@@ -101,7 +101,7 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
           </div>
         </section>
       ) : (
-        <p className="text-sm text-niebla-500">
+        <p className="text-sm text-suave">
           Las cuentas de efectivo no tienen números asociados.
         </p>
       )}

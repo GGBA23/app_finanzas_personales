@@ -59,7 +59,7 @@ export function FormularioRevision({
 
   if (estado.ok) {
     return (
-      <p className="px-5 py-4 text-sm text-menta-400" role="status">
+      <p className="px-5 py-4 text-sm text-ingreso" role="status">
         {estado.mensaje}
       </p>
     );
@@ -69,21 +69,21 @@ export function FormularioRevision({
     <div className="p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-medium text-niebla-100">
+          <p className="truncate font-medium text-marino">
             {datos.contraparte ?? ETIQUETA_FORMATO[datos.formato]}
           </p>
-          <p className="text-xs text-niebla-500">
+          <p className="text-xs text-suave">
             {propuesta.casaDeCambio ? "Cambio de moneda" : ETIQUETA_FORMATO[datos.formato]} ·{" "}
             {fechaLarga(datos.fecha)}
           </p>
         </div>
-        <p className="cifra shrink-0 font-display text-xl font-semibold text-niebla-100">
+        <p className="cifra shrink-0 font-display text-xl font-semibold text-marino">
           {money(datos.monto, datos.moneda as Moneda)}
         </p>
       </div>
 
       {motivo && (
-        <p className="mt-3 rounded-xl border border-ambar-500/30 bg-ambar-500/10 px-3.5 py-2.5 text-sm text-ambar-300">
+        <p className="mt-3 aviso py-2.5">
           {motivo}
         </p>
       )}
@@ -107,8 +107,8 @@ export function FormularioRevision({
                 aria-pressed={tipo === valor}
                 className={`rounded-xl border px-3 py-2.5 text-sm font-semibold transition ${
                   tipo === valor
-                    ? "border-ambar-500/60 bg-ambar-500/15 text-ambar-300"
-                    : "border-white/10 bg-tinta-850 text-niebla-500 hover:bg-white/5"
+                    ? "opcion-activa"
+                    : "opcion"
                 }`}
               >
                 {etiqueta}
@@ -137,8 +137,8 @@ export function FormularioRevision({
             ))}
           </select>
           {!propuesta.origenResuelto && (
-            <label className="mt-2 flex items-center gap-2 text-sm text-niebla-300">
-              <input type="checkbox" name="recordar_origen" defaultChecked className="accent-ambar-500" />
+            <label className="mt-2 flex items-center gap-2 text-sm text-marino/80">
+              <input type="checkbox" name="recordar_origen" defaultChecked className="accent-turquesa" />
               Asociar {enMinuscula(propuesta.origenTexto)} a esta cuenta
             </label>
           )}
@@ -170,8 +170,8 @@ export function FormularioRevision({
             </select>
             {/* La cuenta de destino de una casa de cambio es de ella, no tuya: no se asocia. */}
             {!propuesta.destinoResuelto && propuesta.destinoTexto && !propuesta.casaDeCambio && (
-              <label className="mt-2 flex items-center gap-2 text-sm text-niebla-300">
-                <input type="checkbox" name="recordar_destino" defaultChecked className="accent-ambar-500" />
+              <label className="mt-2 flex items-center gap-2 text-sm text-marino/80">
+                <input type="checkbox" name="recordar_destino" defaultChecked className="accent-turquesa" />
                 Asociar {enMinuscula(propuesta.destinoTexto)} a esa cuenta
               </label>
             )}
@@ -196,7 +196,7 @@ export function FormularioRevision({
               className="campo cifra"
             />
             {Number(recibido) > 0 && (
-              <p className="cifra mt-1.5 text-xs text-niebla-500">
+              <p className="cifra mt-1.5 text-xs text-suave">
                 Tipo de cambio:{" "}
                 {tipoCambioLegible(Number(recibido) / datos.monto, origen!.moneda, destino!.moneda)}
               </p>
@@ -227,8 +227,8 @@ export function FormularioRevision({
             </select>
             {datos.contraparte && !propuesta.categoriaId && (
               <div className="mt-2 space-y-2">
-                <label className="flex items-center gap-2 text-sm text-niebla-300">
-                  <input type="checkbox" name="recordar_regla" defaultChecked className="accent-ambar-500" />
+                <label className="flex items-center gap-2 text-sm text-marino/80">
+                  <input type="checkbox" name="recordar_regla" defaultChecked className="accent-turquesa" />
                   Usar siempre esta categoría cuando el texto contenga:
                 </label>
                 <input
@@ -237,7 +237,7 @@ export function FormularioRevision({
                   aria-label="Texto de la regla"
                   className="campo text-sm"
                 />
-                <p className="text-xs text-niebla-700">
+                <p className="text-xs text-tenue">
                   Puedes acortarlo: con &quot;OXXO&quot; aplica a todas las tiendas OXXO.
                 </p>
               </div>
@@ -246,7 +246,7 @@ export function FormularioRevision({
         )}
 
         {estado.error && (
-          <p className="rounded-xl border border-rosa-600/40 bg-rosa-600/10 px-3.5 py-3 text-sm text-rosa-400">
+          <p className="aviso-error">
             {estado.error}
           </p>
         )}

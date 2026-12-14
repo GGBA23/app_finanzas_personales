@@ -25,7 +25,7 @@ export function BotonSaldos({ oculto }: { oculto: boolean }) {
       aria-pressed={oculto}
       aria-label={oculto ? "Mostrar saldos" : "Ocultar saldos"}
       title={oculto ? "Mostrar saldos" : "Ocultar saldos"}
-      className="rounded-lg p-2 text-niebla-500 transition hover:bg-white/5 hover:text-niebla-300 disabled:opacity-50"
+      className="rounded-lg p-2 text-suave transition hover:bg-marino/5 hover:text-marino disabled:opacity-50"
     >
       <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden>
         <path

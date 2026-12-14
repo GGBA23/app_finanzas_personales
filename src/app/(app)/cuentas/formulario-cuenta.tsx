@@ -38,8 +38,8 @@ export function FormularioCuenta() {
                 key={t.valor}
                 className={`cursor-pointer rounded-xl border px-3.5 py-3 text-sm font-medium transition ${
                   tipo === t.valor
-                    ? "border-ambar-500/60 bg-ambar-500/10 text-ambar-300"
-                    : "border-white/10 bg-tinta-850 text-niebla-300 hover:bg-white/5"
+                    ? "opcion-activa"
+                    : "opcion"
                 }`}
               >
                 <input
@@ -89,12 +89,12 @@ export function FormularioCuenta() {
         </div>
 
         {!esTarjeta ? (
-          <p className="text-xs text-niebla-700">
+          <p className="text-xs text-tenue">
             El saldo inicial es el único número que escribes a mano. Desde ahí,
             el saldo se calcula solo con tus movimientos.
           </p>
         ) : (
-          <p className="text-xs text-niebla-700">
+          <p className="text-xs text-tenue">
             Una tarjeta no lleva saldo inicial: su crédito disponible sale del
             límite menos los gastos, más los pagos que le hagas.
           </p>
@@ -155,7 +155,7 @@ export function FormularioCuenta() {
             </div>
           </div>
 
-          <p className="text-xs text-niebla-700">
+          <p className="text-xs text-tenue">
             Por ahora estas fechas son solo referencia: el monto a pagar del
             ciclo no se calcula todavía.
           </p>
@@ -165,7 +165,7 @@ export function FormularioCuenta() {
       <NumerosAsociados key={tipo} tipoCuenta={tipo} />
 
       {estado.error && (
-        <p className="rounded-xl border border-rosa-600/40 bg-rosa-600/10 px-3.5 py-3 text-sm text-rosa-400">
+        <p className="aviso-error">
           {estado.error}
         </p>
       )}

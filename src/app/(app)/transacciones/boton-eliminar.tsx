@@ -38,7 +38,7 @@ export function BotonEliminar({ id, titulo }: { id: number; titulo: string }) {
         onClick={() => setConfirmando(true)}
         aria-label={`Eliminar movimiento: ${titulo}`}
         title="Eliminar movimiento"
-        className="rounded-lg p-2 text-niebla-700 transition hover:bg-rosa-600/15 hover:text-rosa-400"
+        className="rounded-lg p-2 text-tenue transition hover:bg-gasto/10 hover:text-gasto"
       >
         <svg viewBox="0 0 24 24" fill="none" className="h-4 w-4" aria-hidden>
           <path
@@ -62,7 +62,7 @@ export function BotonEliminar({ id, titulo }: { id: number; titulo: string }) {
       <button
         type="button"
         onClick={() => setConfirmando(false)}
-        className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-niebla-300 transition hover:bg-white/8"
+        className="rounded-lg px-2.5 py-1.5 text-xs font-semibold text-marino/80 transition hover:bg-marino/5"
       >
         No
       </button>
@@ -81,7 +81,7 @@ function BotonConfirmar({
       ref={referencia}
       type="submit"
       disabled={pending}
-      className="rounded-lg bg-rosa-600/20 px-2.5 py-1.5 text-xs font-semibold text-rosa-400 transition hover:bg-rosa-600/30 disabled:opacity-60"
+      className="rounded-lg bg-gasto/10 px-2.5 py-1.5 text-xs font-semibold text-gasto transition hover:bg-gasto/15 disabled:opacity-60"
     >
       {pending ? "Borrando…" : "Borrar"}
     </button>

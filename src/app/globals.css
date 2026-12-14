@@ -1,35 +1,39 @@
 @import "tailwindcss";
 
+/*
+ * Bento · Costa
+ * Los colores se nombran por su función, no por su tono: para cambiar el
+ * aspecto de la app (o sumar un modo oscuro) basta con tocar este bloque.
+ */
 @theme {
-  /* Tinta: azul oscuro base */
-  --color-tinta-950: #060b14;
-  --color-tinta-900: #0a1220;
-  --color-tinta-850: #0f1a2c;
-  --color-tinta-800: #142239;
-  --color-tinta-700: #1c2e49;
-  --color-tinta-600: #27405f;
-  --color-tinta-500: #3a577b;
+  /* Superficies */
+  --color-fondo: #e8eef0;
+  --color-bloque: #ffffff;
+  --color-borde: #dbe4e8;
 
-  /* Niebla: texto sobre tinta */
-  --color-niebla-100: #e8eefa;
-  --color-niebla-300: #b3c2d8;
-  --color-niebla-500: #7e91ad;
-  --color-niebla-700: #55688a;
+  /* Texto: el marino también es el bloque destacado y el botón principal */
+  --color-marino: #0f2230;
+  --color-suave: #5d6e79;
+  --color-tenue: #8796a0;
 
-  /* Ámbar: acento y CTAs */
-  --color-ambar-300: #ffd48a;
-  --color-ambar-400: #f7bb4e;
-  --color-ambar-500: #e9a227;
-  --color-ambar-600: #c07f14;
+  /* Acentos */
+  --color-turquesa: #3fb6b0;
+  --color-turquesa-osc: #17736e;
+  --color-arena: #f2d49b;
+  --color-arena-osc: #5e4310;
+  --color-coral: #f28b74;
+  --color-coral-osc: #5c1c0e;
 
-  /* Semánticos */
-  --color-menta-400: #5ad6a8;
-  --color-menta-600: #1e8a68;
-  --color-rosa-400: #f58396;
-  --color-rosa-600: #b03b52;
+  /* Montos: verde ingreso, rojo gasto (también errores) */
+  --color-ingreso: #1f8a4c;
+  --color-ingreso-claro: #7fe0a6;
+  --color-gasto: #c8373f;
+  --color-gasto-claro: #ff9aa0;
 
-  --font-display: var(--font-fraunces), Georgia, "Times New Roman", serif;
-  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+  --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
+
+  --radius-bloque: 1.25rem;
 }
 
 @layer base {
@@ -38,12 +42,8 @@
   }
 
   body {
-    background-color: var(--color-tinta-950);
-    background-image:
-      radial-gradient(80rem 40rem at 15% -10%, #12233d 0%, transparent 60%),
-      radial-gradient(60rem 30rem at 110% 0%, #1a2038 0%, transparent 55%);
-    background-attachment: fixed;
-    color: var(--color-niebla-100);
+    background-color: var(--color-fondo);
+    color: var(--color-marino);
     font-family: var(--font-sans);
   }
 
@@ -51,42 +51,48 @@
   h2,
   h3 {
     font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  h1 {
+    font-weight: 800;
+    letter-spacing: -0.035em;
   }
 
   /* Los montos siempre alineados en columna */
   .cifra {
     font-variant-numeric: tabular-nums;
     font-feature-settings: "tnum" 1;
-    letter-spacing: -0.015em;
+    letter-spacing: -0.02em;
   }
 
   ::selection {
-    background: var(--color-ambar-500);
-    color: var(--color-tinta-950);
+    background: var(--color-turquesa);
+    color: var(--color-marino);
   }
 }
 
 @utility btn {
-  @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-base
+  @apply inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-base
          font-semibold transition disabled:cursor-not-allowed disabled:opacity-50;
 }
 
 @layer components {
+  /* Bloque blanco del mosaico */
   .panel {
-    @apply rounded-2xl border border-white/8 bg-tinta-900/70 backdrop-blur-sm;
+    @apply rounded-bloque bg-bloque;
   }
 
   .etiqueta {
-    @apply mb-1.5 block text-sm font-medium text-niebla-300;
+    @apply mb-1.5 block text-sm font-medium text-suave;
   }
 
   .campo {
-    @apply w-full rounded-xl border border-white/10 bg-tinta-850 px-3.5 py-3 text-base
-           text-niebla-100 outline-none transition
-           placeholder:text-niebla-700
-           focus:border-ambar-500/70 focus:ring-2 focus:ring-ambar-500/20;
+    @apply w-full rounded-xl border border-borde bg-bloque px-3.5 py-3 text-base
+           text-marino outline-none transition
+           placeholder:text-tenue
+           focus:border-turquesa focus:ring-3 focus:ring-turquesa/20;
   }
 
   select.campo {
@@ -94,19 +100,41 @@
   }
 
   .btn-primario {
-    @apply btn bg-ambar-500 text-tinta-950 hover:bg-ambar-400 active:bg-ambar-600;
+    @apply btn bg-marino text-fondo hover:bg-marino/90 active:bg-marino/80;
+  }
+
+  .btn-acento {
+    @apply btn bg-turquesa text-marino hover:brightness-105 active:brightness-95;
   }
 
   .btn-secundario {
-    @apply btn border border-white/12 bg-white/5 text-niebla-100 hover:bg-white/10;
+    @apply btn border border-borde bg-bloque text-marino hover:bg-fondo/60;
   }
 
   .btn-fantasma {
-    @apply btn px-3 py-2 text-sm text-niebla-300 hover:bg-white/5 hover:text-niebla-100;
+    @apply btn px-3 py-2 text-sm text-suave hover:bg-marino/5 hover:text-marino;
   }
 
   .chip {
-    @apply inline-flex items-center rounded-full border border-white/10 bg-white/5
-           px-2.5 py-1 text-xs font-medium text-niebla-300;
+    @apply inline-flex items-center rounded-full bg-fondo px-2.5 py-1 text-xs font-medium
+           text-suave;
+  }
+
+  /* Opción de un selector segmentado (tipo de cuenta, tipo de movimiento…) */
+  .opcion {
+    @apply rounded-xl border border-borde bg-bloque text-suave transition hover:bg-fondo/60;
+  }
+
+  .opcion-activa {
+    @apply rounded-xl border border-marino bg-marino text-fondo transition;
+  }
+
+  /* Avisos dentro de formularios y listas */
+  .aviso {
+    @apply rounded-xl bg-arena/45 px-3.5 py-3 text-sm text-arena-osc;
+  }
+
+  .aviso-error {
+    @apply rounded-xl bg-gasto/10 px-3.5 py-3 text-sm text-gasto;
   }
 }

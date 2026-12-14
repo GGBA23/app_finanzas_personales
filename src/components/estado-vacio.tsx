@@ -12,8 +12,8 @@ export function EstadoVacio({
 }) {
   return (
     <div className="panel px-6 py-10 text-center">
-      <h3 className="text-lg text-niebla-100">{titulo}</h3>
-      <p className="mx-auto mt-2 max-w-sm text-sm text-niebla-500">{detalle}</p>
+      <h3 className="text-lg text-marino">{titulo}</h3>
+      <p className="mx-auto mt-2 max-w-sm text-sm text-suave">{detalle}</p>
       {cta && (
         <Link href={cta.href} className="btn-secundario mt-5 text-sm">
           {cta.texto}

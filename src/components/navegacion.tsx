@@ -20,7 +20,7 @@ const ENLACES = [
 function Contador({ n }: { n: number }) {
   if (n <= 0) return null;
   return (
-    <span className="cifra min-w-5 rounded-full bg-ambar-500 px-1.5 text-center text-[11px] font-bold leading-5 text-tinta-950">
+    <span className="cifra min-w-5 rounded-full bg-coral px-1.5 text-center text-[11px] font-bold leading-5 text-coral-osc">
       {n > 99 ? "99+" : n}
     </span>
   );
@@ -41,14 +41,14 @@ export function NavLateral({ pendientes = 0 }: { pendientes?: number }) {
           <Link
             key={href}
             href={href}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+            className={`flex items-center gap-3 rounded-full px-3.5 py-2.5 text-sm font-medium transition ${
               activo
-                ? "bg-white/8 text-niebla-100"
-                : "text-niebla-500 hover:bg-white/5 hover:text-niebla-300"
+                ? "bg-marino text-fondo"
+                : "text-suave hover:bg-marino/5 hover:text-marino"
             }`}
           >
             <Icono
-              className={`h-5 w-5 ${activo ? "text-ambar-400" : "text-current"}`}
+              className={`h-5 w-5 ${activo ? "text-turquesa" : "text-current"}`}
             />
             <span className="flex-1">{etiqueta}</span>
             {href === "/revisar" && <Contador n={pendientes} />}
@@ -63,7 +63,7 @@ export function NavInferior({ pendientes = 0 }: { pendientes?: number }) {
   const pathname = usePathname();
 
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-white/8 bg-tinta-950/90 backdrop-blur-md md:hidden">
+    <nav className="fixed inset-x-0 bottom-0 z-40 border-t border-borde bg-fondo/90 backdrop-blur-md md:hidden">
       <div className="mx-auto grid max-w-md grid-cols-5 items-end px-2 pt-2 pb-[calc(0.5rem+env(safe-area-inset-bottom))]">
         {ENLACES.slice(0, 2).map(({ href, etiqueta, Icono }) => (
           <ItemInferior
@@ -79,7 +79,7 @@ export function NavInferior({ pendientes = 0 }: { pendientes?: number }) {
           <Link
             href="/transacciones/nueva"
             aria-label="Registrar movimiento"
-            className="-mt-6 flex h-13 w-13 items-center justify-center rounded-full bg-ambar-500 text-tinta-950 shadow-lg shadow-ambar-500/25 transition active:bg-ambar-600"
+            className="-mt-6 flex h-13 w-13 items-center justify-center rounded-full bg-turquesa text-marino shadow-lg shadow-turquesa/30 ring-4 ring-fondo transition active:brightness-95"
           >
             <IconoMas className="h-6 w-6" />
           </Link>
@@ -117,7 +117,7 @@ function ItemInferior({
     <Link
       href={href}
       className={`relative flex flex-col items-center gap-1 rounded-lg py-1.5 text-[11px] font-medium transition ${
-        activo ? "text-ambar-400" : "text-niebla-500"
+        activo ? "text-marino" : "text-suave"
       }`}
     >
       <Icono className="h-5.5 w-5.5" />

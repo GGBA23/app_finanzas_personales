@@ -20,12 +20,12 @@ const TIPOS: {
   etiqueta: string;
   activo: string;
 }[] = [
-  { valor: "gasto", etiqueta: "Gasto", activo: "border-rosa-600/60 bg-rosa-600/15 text-rosa-400" },
-  { valor: "ingreso", etiqueta: "Ingreso", activo: "border-menta-600/60 bg-menta-600/15 text-menta-400" },
+  { valor: "gasto", etiqueta: "Gasto", activo: "border-gasto bg-gasto text-white" },
+  { valor: "ingreso", etiqueta: "Ingreso", activo: "border-ingreso bg-ingreso text-white" },
   {
     valor: "transferencia",
     etiqueta: "Transferencia",
-    activo: "border-ambar-500/60 bg-ambar-500/15 text-ambar-300",
+    activo: "opcion-activa",
   },
 ];
 
@@ -149,7 +149,7 @@ export function FormularioTransaccion({
     return (
       <div className="panel px-6 py-10 text-center">
         <h3 className="text-lg">Primero necesitas una cuenta</h3>
-        <p className="mx-auto mt-2 max-w-sm text-sm text-niebla-500">
+        <p className="mx-auto mt-2 max-w-sm text-sm text-suave">
           Un movimiento siempre sale o entra de alguna cuenta.
         </p>
         <Link href="/cuentas/nueva" className="btn-secundario mt-5 text-sm">
@@ -192,7 +192,7 @@ export function FormularioTransaccion({
             className={`rounded-xl border px-2 py-3 text-sm font-semibold transition ${
               tipo === t.valor
                 ? t.activo
-                : "border-white/10 bg-tinta-850 text-niebla-500 hover:bg-white/5"
+                : "opcion"
             }`}
           >
             {t.etiqueta}
@@ -202,10 +202,10 @@ export function FormularioTransaccion({
 
       <div className="panel p-5">
         <label className="etiqueta" htmlFor="monto">
-          Monto {origen && <span className="text-niebla-700">· {origen.moneda}</span>}
+          Monto {origen && <span className="text-tenue">· {origen.moneda}</span>}
         </label>
         <div className="flex items-baseline gap-2">
-          <span className="font-display text-2xl text-niebla-700">
+          <span className="font-display text-2xl text-tenue">
             {origen ? simbolo(origen.moneda) : ""}
           </span>
           <input
@@ -219,7 +219,7 @@ export function FormularioTransaccion({
             value={monto}
             onChange={(e) => setMonto(e.target.value)}
             placeholder="0.00"
-            className="cifra w-full border-none bg-transparent p-0 font-display text-4xl font-semibold text-niebla-100 outline-none placeholder:text-niebla-700"
+            className="cifra w-full border-none bg-transparent p-0 font-display text-4xl font-semibold text-marino outline-none placeholder:text-tenue"
           />
         </div>
       </div>
@@ -266,7 +266,7 @@ export function FormularioTransaccion({
                 ))}
             </select>
             {destino?.tipo === "tarjeta_credito" && (
-              <p className="mt-2 text-xs text-ambar-300">
+              <p className="mt-2 text-xs text-arena-osc">
                 Se registrará como pago de tarjeta: libera crédito disponible.
               </p>
             )}
@@ -289,7 +289,7 @@ export function FormularioTransaccion({
               placeholder="3.7500"
               className="campo cifra"
             />
-            <p className="mt-2 text-xs text-niebla-500">
+            <p className="mt-2 text-xs text-suave">
               {montoNum && tcNum
                 ? `Se acreditarán ${money(montoNum * tcNum, destino.moneda)} en ${destino.nombre}.`
                 : "Cuántas unidades de la moneda destino recibes por cada unidad de la de origen."}
@@ -335,7 +335,7 @@ export function FormularioTransaccion({
 
         <div>
           <label className="etiqueta" htmlFor="descripcion">
-            Descripción <span className="text-niebla-700">· opcional</span>
+            Descripción <span className="text-tenue">· opcional</span>
           </label>
           <input
             id="descripcion"
@@ -357,7 +357,7 @@ export function FormularioTransaccion({
       </div>
 
       {advertencias.length > 0 && (
-        <ul className="rounded-xl border border-ambar-500/30 bg-ambar-500/10 px-3.5 py-3 text-sm text-ambar-300">
+        <ul className="aviso">
           {advertencias.map((a) => (
             <li key={a}>{a}</li>
           ))}
@@ -365,7 +365,7 @@ export function FormularioTransaccion({
       )}
 
       {[...erroresVisibles, ...erroresServidor].length > 0 && (
-        <ul className="space-y-1 rounded-xl border border-rosa-600/40 bg-rosa-600/10 px-3.5 py-3 text-sm text-rosa-400">
+        <ul className="space-y-1 aviso-error">
           {[...new Set([...erroresVisibles, ...erroresServidor])].map((e) => (
             <li key={e}>{e}</li>
           ))}

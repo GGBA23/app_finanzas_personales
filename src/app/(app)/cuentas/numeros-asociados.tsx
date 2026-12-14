@@ -35,7 +35,7 @@ export function NumerosAsociados({ tipoCuenta }: { tipoCuenta: TipoCuenta }) {
     <div className="panel space-y-4 p-5">
       <div>
         <h2 className="text-lg">Números asociados</h2>
-        <p className="mt-1 text-xs text-niebla-500">
+        <p className="mt-1 text-xs text-suave">
           Con estos números, los correos del banco se registran solos en esta
           cuenta. Puedes dejarlos vacíos y agregarlos después.
         </p>
@@ -63,14 +63,14 @@ export function NumerosAsociados({ tipoCuenta }: { tipoCuenta: TipoCuenta }) {
             ) : (
               <>
                 <input type="hidden" name="ident_tipo" value={f.tipo} />
-                <span className="campo flex-1 text-niebla-300">
+                <span className="campo flex-1 text-marino/80">
                   {ETIQUETA_IDENTIFICADOR[f.tipo]}
                 </span>
               </>
             )}
 
             <div className="relative w-32 shrink-0">
-              <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-niebla-700">
+              <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-tenue">
                 ****
               </span>
               <input
@@ -95,13 +95,13 @@ export function NumerosAsociados({ tipoCuenta }: { tipoCuenta: TipoCuenta }) {
                 type="button"
                 onClick={() => setFilas((fs) => fs.filter((x) => x.clave !== f.clave))}
                 aria-label="Quitar este número"
-                className="rounded-lg px-2 text-niebla-700 hover:text-rosa-400"
+                className="rounded-lg px-2 text-tenue hover:text-gasto"
               >
                 ✕
               </button>
             )}
           </div>
-          <p className="mt-1.5 text-xs text-niebla-700">{AYUDA[f.tipo]}</p>
+          <p className="mt-1.5 text-xs text-tenue">{AYUDA[f.tipo]}</p>
         </div>
       ))}
 

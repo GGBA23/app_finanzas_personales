@@ -41,6 +41,14 @@ export default async function Resumen() {
     totales.set(s.moneda, (totales.get(s.moneda) ?? 0) + Number(s.saldo_actual));
   }
 
+  // La moneda principal va en el bloque destacado; las demás en bloques chicos.
+  const principal: Moneda | undefined = totales.has("PEN")
+    ? "PEN"
+    : [...totales.keys()][0];
+  const otras = [...totales.entries()].filter(([m]) => m !== principal);
+  const cuentasPrincipal = disponibles.filter((s) => s.moneda === principal).length;
+  const chicos = otras.length + 1; // + el bloque de revisión
+
   if (cuentas.length === 0) {
     return (
       <>
@@ -58,169 +66,186 @@ export default async function Resumen() {
     <>
       <Encabezado oculto={oculto} />
 
-      {pendientes > 0 && (
-        <Link
-          href="/revisar"
-          className="mb-6 flex items-center justify-between gap-3 rounded-2xl border border-ambar-500/30 bg-ambar-500/10 px-5 py-3.5 text-sm text-ambar-300 transition hover:bg-ambar-500/15"
-        >
-          <span>
-            {pendientes === 1
-              ? "1 correo del banco espera tu revisión"
-              : `${pendientes} correos del banco esperan tu revisión`}
-          </span>
-          <span className="font-semibold">Revisar</span>
-        </Link>
-      )}
-
-      <section className="panel mb-8 overflow-hidden">
-        <div className="border-b border-white/8 px-5 py-3">
-          <h2 className="text-sm font-medium text-niebla-500">
-            Dinero disponible
+      <div className="grid grid-cols-2 gap-3 md:grid-flow-row-dense md:grid-cols-4">
+        {/* Bloque destacado: dinero disponible en la moneda principal */}
+        <section className="col-span-2 flex min-h-44 flex-col justify-between rounded-bloque bg-marino p-5 text-fondo md:row-span-2 md:p-6">
+          <h2 className="text-sm font-medium text-fondo/60">
+            Dinero disponible{principal ? ` · ${principal}` : ""}
           </h2>
-        </div>
-        <div className="divide-y divide-white/6">
-          {totales.size === 0 && (
-            <p className="px-5 py-6 text-sm text-niebla-500">
+          {principal ? (
+            <div>
+              <p
+                className={`cifra text-4xl font-extrabold tracking-tight md:text-5xl ${
+                  !oculto && (totales.get(principal) ?? 0) < 0
+                    ? "text-gasto-claro"
+                    : ""
+                }`}
+              >
+                {saldo(totales.get(principal) ?? 0, principal, oculto)}
+              </p>
+              <p className="mt-2 text-sm text-fondo/60">
+                {cuentasPrincipal === 1
+                  ? "1 cuenta activa"
+                  : `${cuentasPrincipal} cuentas activas`}
+              </p>
+            </div>
+          ) : (
+            <p className="text-sm text-fondo/60">
               No hay cuentas de dinero disponible activas.
             </p>
           )}
-          {[...totales.entries()].map(([moneda, total]) => (
-            <div
-              key={moneda}
-              className="flex items-baseline justify-between px-5 py-4"
-            >
-              <span className="text-sm text-niebla-500">{moneda}</span>
-              <span
-                className={`cifra font-display text-3xl font-semibold ${
-                  !oculto && total < 0 ? "text-rosa-400" : "text-niebla-100"
-                }`}
-              >
-                {saldo(total, moneda, oculto)}
-              </span>
-            </div>
-          ))}
-        </div>
-      </section>
+        </section>
 
-      {disponibles.length > 0 && (
-        <section className="mb-8">
-          <EncabezadoSeccion
-            titulo="Cuentas"
-            href="/cuentas"
-            enlace="Ver todas"
-          />
-          <ul className="panel divide-y divide-white/6">
-            {disponibles.map((s) => (
-              <li
-                key={s.cuenta_id}
-                className="flex items-center justify-between gap-3 px-4 py-3.5"
-              >
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-niebla-100">
-                    {s.nombre}
-                  </p>
-                  <p className="text-xs text-niebla-500">
-                    {ETIQUETA_TIPO_CUENTA[s.tipo]} · {s.moneda}
-                  </p>
-                </div>
+        {otras.map(([moneda, total]) => (
+          <section
+            key={moneda}
+            className="flex flex-col justify-between gap-3 rounded-bloque bg-arena p-4 text-arena-osc"
+          >
+            <h2 className="text-sm font-medium">
+              {moneda === "USD" ? "Dólares" : moneda === "EUR" ? "Euros" : moneda}
+            </h2>
+            <p
+              className={`cifra text-xl font-semibold md:text-2xl ${
+                !oculto && total < 0 ? "text-gasto" : "text-marino"
+              }`}
+            >
+              {saldo(total, moneda, oculto)}
+            </p>
+          </section>
+        ))}
+
+        <Link
+          href="/revisar"
+          className={`flex flex-col justify-between gap-3 rounded-bloque p-4 transition ${
+            chicos % 2 === 1 ? "col-span-2 md:col-span-1" : ""
+          } ${
+            pendientes > 0
+              ? "bg-coral text-coral-osc hover:brightness-105"
+              : "bg-bloque text-suave hover:bg-bloque/70"
+          }`}
+        >
+          <span className="text-sm font-medium">Por revisar</span>
+          <span
+            className={`text-xl font-semibold md:text-2xl ${
+              pendientes > 0 ? "text-coral-osc" : "text-marino"
+            }`}
+          >
+            {pendientes === 0
+              ? "Todo al día"
+              : pendientes === 1
+                ? "1 correo"
+                : `${pendientes} correos`}
+          </span>
+        </Link>
+
+        {tarjetas.map((t) => {
+          const limite = Number(t.limite_credito);
+          const disponible = Number(t.credito_disponible);
+          const deuda = limite - disponible;
+          const usado =
+            limite > 0 ? Math.min(100, Math.max(0, (deuda / limite) * 100)) : 0;
+          const cuenta = cuentaPorId.get(t.cuenta_id);
+
+          return (
+            <section key={t.cuenta_id} className="panel col-span-2 p-5">
+              <div className="flex items-start justify-between gap-3">
+                <h2 className="truncate text-base">{t.nombre}</h2>
+                <span className="cifra shrink-0 text-sm text-suave">
+                  {oculto ? "••" : `${Math.round(usado)}%`} usado
+                </span>
+              </div>
+
+              <p className="mt-3 text-xs text-suave">Deuda actual · {t.moneda}</p>
+              <p className="cifra text-2xl font-bold text-marino">
+                {saldo(deuda, t.moneda, oculto)}
+              </p>
+
+              <div className="mt-3 h-2 overflow-hidden rounded-full bg-fondo">
+                <div
+                  className={`h-full rounded-full ${
+                    usado > 90 ? "bg-gasto" : "bg-turquesa"
+                  }`}
+                  style={{ width: `${oculto ? 0 : usado}%` }}
+                />
+              </div>
+
+              <div className="mt-2 flex justify-between gap-3 text-xs">
                 <span
-                  className={`cifra shrink-0 font-semibold ${
-                    !oculto && Number(s.saldo_actual) < 0
-                      ? "text-rosa-400"
-                      : "text-niebla-100"
+                  className={`cifra ${
+                    !oculto && disponible < 0 ? "text-gasto" : "text-suave"
                   }`}
                 >
-                  {saldo(Number(s.saldo_actual), s.moneda, oculto)}
+                  {saldo(disponible, t.moneda, oculto)} disponible
                 </span>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+                <span className="cifra text-tenue">
+                  de {money(limite, t.moneda)}
+                </span>
+              </div>
 
-      {tarjetas.length > 0 && (
-        <section className="mb-8">
-          <EncabezadoSeccion titulo="Tarjetas de crédito" />
-          <div className="grid gap-3 sm:grid-cols-2">
-            {tarjetas.map((t) => {
-              const limite = Number(t.limite_credito);
-              const disponible = Number(t.credito_disponible);
-              const deuda = limite - disponible;
-              const usado =
-                limite > 0 ? Math.min(100, Math.max(0, (deuda / limite) * 100)) : 0;
-              const cuenta = cuentaPorId.get(t.cuenta_id);
+              {(cuenta?.fecha_corte || cuenta?.fecha_pago) && (
+                <p className="mt-3 border-t border-fondo pt-3 text-xs text-tenue">
+                  {cuenta?.fecha_corte ? `Corte el ${cuenta.fecha_corte}` : ""}
+                  {cuenta?.fecha_corte && cuenta?.fecha_pago ? " · " : ""}
+                  {cuenta?.fecha_pago ? `Pago el ${cuenta.fecha_pago}` : ""}
+                </p>
+              )}
+            </section>
+          );
+        })}
 
-              return (
-                <div
-                  key={t.cuenta_id}
-                  className="rounded-2xl border border-ambar-500/20 bg-gradient-to-br from-tinta-800 to-tinta-900 p-5"
+        {disponibles.length > 0 && (
+          <section className="panel col-span-2 overflow-hidden">
+            <EncabezadoBloque titulo="Cuentas" href="/cuentas" enlace="Ver todas" />
+            <ul className="divide-y divide-fondo">
+              {disponibles.map((s) => (
+                <li
+                  key={s.cuenta_id}
+                  className="flex items-center justify-between gap-3 px-5 py-3"
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <p className="font-medium text-niebla-100">{t.nombre}</p>
-                    <span className="chip">{t.moneda}</span>
-                  </div>
-
-                  <p className="mt-4 text-xs text-niebla-500">Deuda actual</p>
-                  <p className="cifra font-display text-2xl font-semibold text-niebla-100">
-                    {saldo(deuda, t.moneda, oculto)}
-                  </p>
-
-                  <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/8">
-                    <div
-                      className={`h-full rounded-full ${
-                        usado > 90 ? "bg-rosa-400" : "bg-ambar-500"
-                      }`}
-                      style={{ width: `${usado}%` }}
-                    />
-                  </div>
-
-                  <div className="mt-2 flex justify-between text-xs">
-                    <span
-                      className={`cifra ${
-                        !oculto && disponible < 0 ? "text-rosa-400" : "text-niebla-500"
-                      }`}
-                    >
-                      {saldo(disponible, t.moneda, oculto)} disponible
-                    </span>
-                    <span className="cifra text-niebla-700">
-                      de {money(limite, t.moneda)}
-                    </span>
-                  </div>
-
-                  {(cuenta?.fecha_corte || cuenta?.fecha_pago) && (
-                    <p className="mt-3 border-t border-white/8 pt-3 text-xs text-niebla-700">
-                      {cuenta?.fecha_corte ? `Corte el ${cuenta.fecha_corte}` : ""}
-                      {cuenta?.fecha_corte && cuenta?.fecha_pago ? " · " : ""}
-                      {cuenta?.fecha_pago ? `Pago el ${cuenta.fecha_pago}` : ""}
+                  <div className="min-w-0">
+                    <p className="truncate font-medium text-marino">{s.nombre}</p>
+                    <p className="text-xs text-suave">
+                      {ETIQUETA_TIPO_CUENTA[s.tipo]} · {s.moneda}
                     </p>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </section>
-      )}
-
-      <section>
-        <EncabezadoSeccion
-          titulo="Últimos movimientos"
-          href="/transacciones"
-          enlace="Ver historial"
-        />
-        {movimientos.filas.length === 0 ? (
-          <EstadoVacio
-            titulo="Sin movimientos aún"
-            detalle="Registra tu primer ingreso, gasto o transferencia para que los saldos empiecen a moverse."
-            cta={{ href: "/transacciones/nueva", texto: "Registrar movimiento" }}
-          />
-        ) : (
-          <ul className="panel divide-y divide-white/6">
-            {movimientos.filas.map((t) => (
-              <FilaTransaccion key={t.id} t={t} />
-            ))}
-          </ul>
+                  </div>
+                  <span
+                    className={`cifra shrink-0 font-semibold ${
+                      !oculto && Number(s.saldo_actual) < 0
+                        ? "text-gasto"
+                        : "text-marino"
+                    }`}
+                  >
+                    {saldo(Number(s.saldo_actual), s.moneda, oculto)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
         )}
-      </section>
+
+        <section className="col-span-2 md:col-span-4">
+          {movimientos.filas.length === 0 ? (
+            <EstadoVacio
+              titulo="Sin movimientos aún"
+              detalle="Registra tu primer ingreso, gasto o transferencia para que los saldos empiecen a moverse."
+              cta={{ href: "/transacciones/nueva", texto: "Registrar movimiento" }}
+            />
+          ) : (
+            <div className="panel overflow-hidden">
+              <EncabezadoBloque
+                titulo="Últimos movimientos"
+                href="/transacciones"
+                enlace="Ver historial"
+              />
+              <ul className="divide-y divide-fondo">
+                {movimientos.filas.map((t) => (
+                  <FilaTransaccion key={t.id} t={t} />
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      </div>
     </>
   );
 }
@@ -233,36 +258,34 @@ function Encabezado({ oculto }: { oculto: boolean }) {
   }).format(new Date());
 
   return (
-    <header className="mb-7 flex items-end justify-between gap-4">
+    <header className="mb-5 flex items-end justify-between gap-4">
       <div>
-        <p className="text-sm text-niebla-500 first-letter:uppercase">{hoy}</p>
-        <h1 className="mt-1 text-3xl md:text-4xl">Resumen</h1>
+        <p className="text-sm text-suave first-letter:uppercase">{hoy}</p>
+        <h1 className="mt-0.5 text-3xl md:text-4xl">Resumen</h1>
       </div>
       <BotonSaldos oculto={oculto} />
     </header>
   );
 }
 
-function EncabezadoSeccion({
+function EncabezadoBloque({
   titulo,
   href,
   enlace,
 }: {
   titulo: string;
-  href?: Route;
-  enlace?: string;
+  href: Route;
+  enlace: string;
 }) {
   return (
-    <div className="mb-3 flex items-baseline justify-between">
-      <h2 className="text-xl">{titulo}</h2>
-      {href && enlace && (
-        <Link
-          href={href}
-          className="text-sm font-medium text-ambar-400 hover:text-ambar-300"
-        >
-          {enlace}
-        </Link>
-      )}
+    <div className="flex items-baseline justify-between px-5 pt-4 pb-1">
+      <h2 className="text-sm font-semibold text-suave">{titulo}</h2>
+      <Link
+        href={href}
+        className="text-sm font-medium text-turquesa-osc hover:underline"
+      >
+        {enlace}
+      </Link>
     </div>
   );
 }
