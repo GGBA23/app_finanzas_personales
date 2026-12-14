@@ -16,7 +16,7 @@ export default async function NuevaTransaccion() {
       <header className="mb-7">
         <Link
           href="/transacciones"
-          className="text-sm font-medium text-niebla-500 hover:text-niebla-300"
+          className="text-sm font-medium text-suave hover:text-marino"
         >
           Movimientos
         </Link>

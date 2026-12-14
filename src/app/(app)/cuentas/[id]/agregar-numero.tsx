@@ -33,7 +33,7 @@ export function AgregarNumero({
           ))}
         </select>
         <div className="relative w-32 shrink-0">
-          <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-niebla-700">
+          <span className="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-tenue">
             ****
           </span>
           <input
@@ -49,7 +49,7 @@ export function AgregarNumero({
         </div>
       </div>
       {estado.error && (
-        <p className="rounded-xl border border-rosa-600/40 bg-rosa-600/10 px-3.5 py-3 text-sm text-rosa-400">
+        <p className="aviso-error">
           {estado.error}
         </p>
       )}

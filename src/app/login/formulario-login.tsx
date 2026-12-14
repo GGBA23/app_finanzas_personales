@@ -51,7 +51,7 @@ export function FormularioLogin({ redirectTo }: { redirectTo: string }) {
             onClick={() => setVerPassword((v) => !v)}
             aria-label={verPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
             aria-pressed={verPassword}
-            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-niebla-500 transition hover:text-niebla-100"
+            className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-r-xl text-suave transition hover:text-marino"
           >
             <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" aria-hidden>
               <path
@@ -70,7 +70,7 @@ export function FormularioLogin({ redirectTo }: { redirectTo: string }) {
       </div>
 
       {estado.error && (
-        <p className="rounded-xl border border-rosa-600/40 bg-rosa-600/10 px-3.5 py-3 text-sm text-rosa-400">
+        <p className="aviso-error">
           {estado.error}
         </p>
       )}

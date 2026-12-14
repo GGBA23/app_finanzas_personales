@@ -40,7 +40,7 @@ export default async function PaginaCuentas() {
     <>
       <header className="mb-7 flex items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-niebla-500">
+          <p className="text-sm text-suave">
             {cuentas.length} {cuentas.length === 1 ? "cuenta" : "cuentas"}
           </p>
           <h1 className="mt-1 text-3xl md:text-4xl">Cuentas</h1>
@@ -122,7 +122,7 @@ function Grupo({
   return (
     <section>
       <h2 className="mb-3 text-xl">{titulo}</h2>
-      <ul className="panel divide-y divide-white/6">{children}</ul>
+      <ul className="panel divide-y divide-fondo">{children}</ul>
     </section>
   );
 }
@@ -147,25 +147,25 @@ function FilaCuenta({
       <div className="min-w-0 flex-1">
         <Link
           href={`/cuentas/${cuenta.id}`}
-          className={`block truncate font-medium hover:text-ambar-300 ${
-            cuenta.activa ? "text-niebla-100" : "text-niebla-700 line-through"
+          className={`block truncate font-medium hover:text-arena-osc ${
+            cuenta.activa ? "text-marino" : "text-tenue line-through"
           }`}
         >
           {cuenta.nombre}
         </Link>
-        <p className="mt-0.5 text-xs text-niebla-500">
+        <p className="mt-0.5 text-xs text-suave">
           {ETIQUETA_TIPO_CUENTA[cuenta.tipo]} · {cuenta.moneda}
           {esTarjeta && cuenta.limite_credito
             ? ` · límite ${money(Number(cuenta.limite_credito), cuenta.moneda)}`
             : ""}
         </p>
         {numeros.length > 0 && (
-          <p className="cifra mt-0.5 text-xs text-niebla-700">
+          <p className="cifra mt-0.5 text-xs text-tenue">
             {numeros.map((n) => `****${n.ultimos_digitos}`).join(" · ")}
           </p>
         )}
         {esTarjeta && (cuenta.fecha_corte || cuenta.fecha_pago) && (
-          <p className="mt-0.5 text-xs text-niebla-700">
+          <p className="mt-0.5 text-xs text-tenue">
             {cuenta.fecha_corte ? `Corte el ${cuenta.fecha_corte}` : ""}
             {cuenta.fecha_corte && cuenta.fecha_pago ? " · " : ""}
             {cuenta.fecha_pago ? `Pago el ${cuenta.fecha_pago}` : ""}
@@ -175,10 +175,10 @@ function FilaCuenta({
 
       {valor !== null && (
         <div className="shrink-0 text-right">
-          <p className="text-xs text-niebla-500">{etiquetaValor}</p>
+          <p className="text-xs text-suave">{etiquetaValor}</p>
           <p
             className={`cifra font-semibold ${
-              !oculto && valor < 0 ? "text-rosa-400" : "text-niebla-100"
+              !oculto && valor < 0 ? "text-gasto" : "text-marino"
             }`}
           >
             {saldo(valor, cuenta.moneda, oculto)}

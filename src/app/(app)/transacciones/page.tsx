@@ -67,7 +67,7 @@ export default async function PaginaTransacciones({
     <>
       <header className="mb-7 flex items-end justify-between gap-4">
         <div>
-          <p className="text-sm text-niebla-500">
+          <p className="text-sm text-suave">
             {resultado.total}{" "}
             {resultado.total === 1 ? "movimiento" : "movimientos"}
           </p>
@@ -83,7 +83,7 @@ export default async function PaginaTransacciones({
       </header>
 
       {aviso && (
-        <p className="mb-5 rounded-xl border border-ambar-500/40 bg-ambar-500/10 px-4 py-3 text-sm text-ambar-300">
+        <p className="mb-5 aviso px-4">
           {aviso}
         </p>
       )}
@@ -97,7 +97,7 @@ export default async function PaginaTransacciones({
           cta={{ href: "/transacciones/nueva", texto: "Registrar movimiento" }}
         />
       ) : (
-        <ul className="panel divide-y divide-white/6">
+        <ul className="panel divide-y divide-fondo">
           {resultado.filas.map((t) => (
             <FilaTransaccion
               key={t.id}
@@ -122,7 +122,7 @@ export default async function PaginaTransacciones({
           ) : (
             <span />
           )}
-          <span className="cifra text-sm text-niebla-500">
+          <span className="cifra text-sm text-suave">
             {pagina} / {totalPaginas}
           </span>
           {pagina < totalPaginas ? (

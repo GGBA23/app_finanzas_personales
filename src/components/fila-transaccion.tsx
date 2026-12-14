@@ -3,9 +3,9 @@ import type { Moneda } from "@/lib/tipos";
 import type { TransaccionConRelaciones } from "@/lib/datos";
 
 const MARCA = {
-  ingreso: { signo: "+", color: "text-menta-400", punto: "bg-menta-400" },
-  gasto: { signo: "−", color: "text-rosa-400", punto: "bg-rosa-400" },
-  transferencia: { signo: "", color: "text-niebla-300", punto: "bg-ambar-400" },
+  ingreso: { signo: "+", color: "text-ingreso", punto: "bg-ingreso" },
+  gasto: { signo: "−", color: "text-gasto", punto: "bg-gasto" },
+  transferencia: { signo: "", color: "text-marino/80", punto: "bg-turquesa" },
 } as const;
 
 export function FilaTransaccion({
@@ -34,10 +34,10 @@ export function FilaTransaccion({
       />
 
       <div className="min-w-0 flex-1">
-        <p className="truncate text-[15px] font-medium text-niebla-100">
+        <p className="truncate text-[15px] font-medium text-marino">
           {titulo}
         </p>
-        <p className="truncate text-xs text-niebla-500">
+        <p className="truncate text-xs text-suave">
           {fechaCorta(t.fecha)} · {detalle}
           {t.origen_registro !== "manual" && ` · ${t.origen_registro}`}
         </p>
@@ -49,7 +49,7 @@ export function FilaTransaccion({
           {money(t.monto, t.moneda as Moneda)}
         </p>
         {t.tipo === "transferencia" && t.tipo_cambio && (
-          <p className="cifra text-xs text-niebla-700">
+          <p className="cifra text-xs text-tenue">
             → {money(t.monto * t.tipo_cambio, (t.cuenta_destino?.moneda ?? t.moneda) as Moneda)} ·{" "}
             {tipoCambioLegible(t.tipo_cambio, t.moneda, t.cuenta_destino?.moneda ?? t.moneda)}
           </p>

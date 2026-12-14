@@ -29,11 +29,11 @@ export default async function PaginaRevisar() {
   return (
     <>
       <header className="mb-7">
-        <p className="text-sm text-niebla-500">
+        <p className="text-sm text-suave">
           {eventos.length} {eventos.length === 1 ? "correo" : "correos"} por revisar
         </p>
         <h1 className="mt-1 text-3xl md:text-4xl">Por revisar</h1>
-        <p className="mt-2 max-w-xl text-sm text-niebla-500">
+        <p className="mt-2 max-w-xl text-sm text-suave">
           Correos del banco que no se pudieron registrar solos. Lo que confirmes
           aquí (un número de cuenta, una categoría) se recuerda para los siguientes.
         </p>
@@ -84,16 +84,16 @@ export default async function PaginaRevisar() {
       {ilegibles.length > 0 && (
         <section className="mb-10">
           <h2 className="mb-1 text-xl">No se pudieron leer</h2>
-          <p className="mb-3 text-sm text-niebla-500">
+          <p className="mb-3 text-sm text-suave">
             Formatos de correo que la app todavía no conoce. Si son movimientos
             reales, regístralos a mano y envía un ejemplo para agregar el formato.
           </p>
-          <ul className="panel divide-y divide-white/6">
+          <ul className="panel divide-y divide-fondo">
             {ilegibles.map((e) => (
               <li key={e.id} className="flex items-start justify-between gap-3 px-4 py-3.5">
                 <div className="min-w-0">
-                  <p className="truncate font-medium text-niebla-100">{e.asunto ?? "Sin asunto"}</p>
-                  <p className="text-xs text-niebla-500">
+                  <p className="truncate font-medium text-marino">{e.asunto ?? "Sin asunto"}</p>
+                  <p className="text-xs text-suave">
                     {e.recibido_en ? fechaLarga(e.recibido_en) : ""} · {e.motivo}
                   </p>
                 </div>
@@ -111,19 +111,19 @@ export default async function PaginaRevisar() {
 
       <section>
         <h2 className="mb-1 text-xl">Reglas de categoría</h2>
-        <p className="mb-3 text-sm text-niebla-500">
+        <p className="mb-3 text-sm text-suave">
           Si el comercio o destinatario contiene el texto, se usa esa categoría.
           Se crean al confirmar un correo aquí arriba.
         </p>
         {reglas.length === 0 ? (
-          <p className="text-sm text-niebla-700">Todavía no hay reglas.</p>
+          <p className="text-sm text-tenue">Todavía no hay reglas.</p>
         ) : (
-          <ul className="panel divide-y divide-white/6">
+          <ul className="panel divide-y divide-fondo">
             {reglas.map((r) => (
               <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <p className="min-w-0 truncate text-sm">
-                  <span className="font-medium text-niebla-100">&quot;{r.patron}&quot;</span>
-                  <span className="text-niebla-500"> → {r.categoria?.nombre ?? "—"}</span>
+                  <span className="font-medium text-marino">&quot;{r.patron}&quot;</span>
+                  <span className="text-suave"> → {r.categoria?.nombre ?? "—"}</span>
                 </p>
                 <form action={eliminarRegla}>
                   <input type="hidden" name="id" value={r.id} />

@@ -39,7 +39,7 @@ export function Filtros({
       >
         Filtros
         {activos > 0 && (
-          <span className="rounded-full bg-ambar-500 px-1.5 text-xs font-bold text-tinta-950">
+          <span className="rounded-full bg-marino px-1.5 text-xs font-bold text-fondo">
             {activos}
           </span>
         )}
