@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type {
   Categoria,
@@ -10,6 +12,24 @@ import type {
   Transaccion,
 } from "./tipos";
 
+/**
+ * Error al leer datos. Si es porque la sesión se perdió (token vencido que no
+ * se pudo renovar: la consulta llega como anónima y RLS la rechaza), se vuelve
+ * al login en vez de mostrar una página de error.
+ */
+function fallaDeLectura(error: PostgrestError, que: string): never {
+  const sinSesion =
+    error.code === "42501" || // permiso denegado (rol anónimo)
+    error.code === "PGRST301" || // JWT inválido
+    error.code === "PGRST303" || // JWT vencido
+    /jwt/i.test(error.message);
+  // Token recién emitido que la base aún ve "del futuro": no es falta de sesión,
+  // ir al login no ayuda; la página de error permite reintentar.
+  const relojAdelantado = /issued at future/i.test(error.message);
+  if (sinSesion && !relojAdelantado) redirect("/login");
+  throw new Error(`No se pudieron leer ${que}: ${error.message}`);
+}
+
 export async function obtenerCuentas(): Promise<Cuenta[]> {
   const supabase = await createClient();
   const { data, error } = await supabase
@@ -17,7 +37,7 @@ export async function obtenerCuentas(): Promise<Cuenta[]> {
     .select("*")
     .order("activa", { ascending: false })
     .order("nombre");
-  if (error) throw new Error(`No se pudieron leer las cuentas: ${error.message}`);
+  if (error) fallaDeLectura(error, "las cuentas");
   return (data ?? []) as Cuenta[];
 }
 
@@ -28,15 +48,14 @@ export async function obtenerCategorias(): Promise<Categoria[]> {
     .select("*")
     .order("tipo")
     .order("nombre");
-  if (error)
-    throw new Error(`No se pudieron leer las categorías: ${error.message}`);
+  if (error) fallaDeLectura(error, "las categorías");
   return (data ?? []) as Categoria[];
 }
 
 export async function obtenerSaldos(): Promise<SaldoCuenta[]> {
   const supabase = await createClient();
   const { data, error } = await supabase.from("vw_saldos_cuentas").select("*");
-  if (error) throw new Error(`No se pudieron leer los saldos: ${error.message}`);
+  if (error) fallaDeLectura(error, "los saldos");
   return (data ?? []) as SaldoCuenta[];
 }
 
@@ -45,8 +64,7 @@ export async function obtenerCreditos(): Promise<CreditoDisponible[]> {
   const { data, error } = await supabase
     .from("vw_credito_disponible")
     .select("*");
-  if (error)
-    throw new Error(`No se pudo leer el crédito disponible: ${error.message}`);
+  if (error) fallaDeLectura(error, "el crédito disponible");
   return (data ?? []) as CreditoDisponible[];
 }
 
@@ -109,8 +127,7 @@ export async function obtenerTransacciones(filtros: FiltrosTransacciones = {}) {
   if (filtros.hasta) consulta = consulta.lte("fecha", filtros.hasta);
 
   const { data, error, count } = await consulta;
-  if (error)
-    throw new Error(`No se pudieron leer los movimientos: ${error.message}`);
+  if (error) fallaDeLectura(error, "los movimientos");
 
   return {
     filas: (data ?? []) as unknown as TransaccionConRelaciones[],
