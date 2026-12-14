@@ -6,7 +6,9 @@ import {
   obtenerIdentificadores,
   obtenerSaldos,
 } from "@/lib/datos";
-import { money } from "@/lib/formato";
+import { saldo } from "@/lib/formato";
+import { saldosOcultos } from "@/lib/privacidad";
+import { BotonSaldos } from "@/components/boton-saldos";
 import {
   ETIQUETA_IDENTIFICADOR,
   ETIQUETA_TIPO_CUENTA,
@@ -26,6 +28,7 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
   if (!cuenta) notFound();
 
   const esTarjeta = cuenta.tipo === "tarjeta_credito";
+  const oculto = await saldosOcultos();
   const [identificadores, saldos, creditos] = await Promise.all([
     obtenerIdentificadores(cuentaId),
     esTarjeta ? Promise.resolve([]) : obtenerSaldos(),
@@ -50,16 +53,17 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
         </p>
       </header>
 
-      <section className="panel mb-8 flex items-baseline justify-between px-5 py-4">
-        <span className="text-sm text-niebla-500">
+      <section className="panel mb-8 flex items-center justify-between gap-3 px-5 py-4">
+        <span className="flex items-center gap-1 text-sm text-niebla-500">
           {esTarjeta ? "Crédito disponible" : "Saldo actual"}
+          <BotonSaldos oculto={oculto} />
         </span>
         <span
           className={`cifra font-display text-3xl font-semibold ${
-            valor < 0 ? "text-rosa-400" : "text-niebla-100"
+            !oculto && valor < 0 ? "text-rosa-400" : "text-niebla-100"
           }`}
         >
-          {money(valor, cuenta.moneda)}
+          {saldo(valor, cuenta.moneda, oculto)}
         </span>
       </section>
 

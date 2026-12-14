@@ -53,3 +53,8 @@ export function tipoCambioLegible(tc: number, origen: string, destino: string) {
     ? `1 ${origen} = ${tc.toFixed(4)} ${destino}`
     : `1 ${destino} = ${(1 / tc).toFixed(4)} ${origen}`;
 }
+
+/** Un saldo, o "S/ ••••" si el usuario eligió ocultarlos. */
+export function saldo(monto: number, moneda: Moneda, oculto: boolean) {
+  return oculto ? `${simbolo(moneda)} ••••` : money(monto, moneda);
+}

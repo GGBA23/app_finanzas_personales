@@ -179,3 +179,40 @@ export async function obtenerReglas(): Promise<ReglaConCategoria[]> {
   if (error) return [];
   return (data ?? []) as unknown as ReglaConCategoria[];
 }
+
+export type DescripcionUsada = {
+  texto: string;
+  tipo: Transaccion["tipo"];
+  categoriaId: number | null;
+  usos: number;
+};
+
+/**
+ * Descripciones que escribiste en movimientos manuales, para autocompletar.
+ * Se agrupan sin importar mayúsculas ni tildes ("taxi" = "Taxi") y se muestra
+ * la forma más reciente. Las de los correos (nombres de comercio) no entran.
+ */
+export async function obtenerDescripcionesUsadas(): Promise<DescripcionUsada[]> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transacciones")
+    .select("descripcion, tipo, categoria_id")
+    .eq("origen_registro", "manual")
+    .not("descripcion", "is", null)
+    .order("fecha", { ascending: false })
+    .limit(2000);
+  if (error) return [];
+
+  const clave = (t: string) =>
+    t.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+  const grupos = new Map<string, DescripcionUsada>();
+  for (const fila of data ?? []) {
+    const texto = String(fila.descripcion).trim();
+    if (!texto) continue;
+    const k = `${fila.tipo}|${fila.categoria_id ?? ""}|${clave(texto)}`;
+    const previo = grupos.get(k);
+    if (previo) previo.usos++;
+    else grupos.set(k, { texto, tipo: fila.tipo, categoriaId: fila.categoria_id, usos: 1 });
+  }
+  return [...grupos.values()].sort((a, b) => b.usos - a.usos);
+}

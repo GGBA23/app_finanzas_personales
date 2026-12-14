@@ -7,7 +7,9 @@ import {
   obtenerSaldos,
   obtenerTransacciones,
 } from "@/lib/datos";
-import { money } from "@/lib/formato";
+import { money, saldo } from "@/lib/formato";
+import { saldosOcultos } from "@/lib/privacidad";
+import { BotonSaldos } from "@/components/boton-saldos";
 import { ETIQUETA_TIPO_CUENTA, type Moneda } from "@/lib/tipos";
 import { FilaTransaccion } from "@/components/fila-transaccion";
 import { EstadoVacio } from "@/components/estado-vacio";
@@ -15,6 +17,7 @@ import { EstadoVacio } from "@/components/estado-vacio";
 export const dynamic = "force-dynamic";
 
 export default async function Resumen() {
+  const oculto = await saldosOcultos();
   const [cuentas, saldos, creditos, movimientos, pendientes] = await Promise.all([
     obtenerCuentas(),
     obtenerSaldos(),
@@ -41,7 +44,7 @@ export default async function Resumen() {
   if (cuentas.length === 0) {
     return (
       <>
-        <Encabezado />
+        <Encabezado oculto={oculto} />
         <EstadoVacio
           titulo="Todavía no hay cuentas"
           detalle="Crea tu primera cuenta con su saldo inicial. A partir de ahí, todo saldo se calcula solo con los movimientos que registres."
@@ -53,7 +56,7 @@ export default async function Resumen() {
 
   return (
     <>
-      <Encabezado />
+      <Encabezado oculto={oculto} />
 
       {pendientes > 0 && (
         <Link
@@ -89,10 +92,10 @@ export default async function Resumen() {
               <span className="text-sm text-niebla-500">{moneda}</span>
               <span
                 className={`cifra font-display text-3xl font-semibold ${
-                  total < 0 ? "text-rosa-400" : "text-niebla-100"
+                  !oculto && total < 0 ? "text-rosa-400" : "text-niebla-100"
                 }`}
               >
-                {money(total, moneda)}
+                {saldo(total, moneda, oculto)}
               </span>
             </div>
           ))}
@@ -122,12 +125,12 @@ export default async function Resumen() {
                 </div>
                 <span
                   className={`cifra shrink-0 font-semibold ${
-                    Number(s.saldo_actual) < 0
+                    !oculto && Number(s.saldo_actual) < 0
                       ? "text-rosa-400"
                       : "text-niebla-100"
                   }`}
                 >
-                  {money(Number(s.saldo_actual), s.moneda)}
+                  {saldo(Number(s.saldo_actual), s.moneda, oculto)}
                 </span>
               </li>
             ))}
@@ -159,7 +162,7 @@ export default async function Resumen() {
 
                   <p className="mt-4 text-xs text-niebla-500">Deuda actual</p>
                   <p className="cifra font-display text-2xl font-semibold text-niebla-100">
-                    {money(deuda, t.moneda)}
+                    {saldo(deuda, t.moneda, oculto)}
                   </p>
 
                   <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-white/8">
@@ -174,10 +177,10 @@ export default async function Resumen() {
                   <div className="mt-2 flex justify-between text-xs">
                     <span
                       className={`cifra ${
-                        disponible < 0 ? "text-rosa-400" : "text-niebla-500"
+                        !oculto && disponible < 0 ? "text-rosa-400" : "text-niebla-500"
                       }`}
                     >
-                      {money(disponible, t.moneda)} disponible
+                      {saldo(disponible, t.moneda, oculto)} disponible
                     </span>
                     <span className="cifra text-niebla-700">
                       de {money(limite, t.moneda)}
@@ -222,7 +225,7 @@ export default async function Resumen() {
   );
 }
 
-function Encabezado() {
+function Encabezado({ oculto }: { oculto: boolean }) {
   const hoy = new Intl.DateTimeFormat("es-PE", {
     weekday: "long",
     day: "numeric",
@@ -230,9 +233,12 @@ function Encabezado() {
   }).format(new Date());
 
   return (
-    <header className="mb-7">
-      <p className="text-sm text-niebla-500 first-letter:uppercase">{hoy}</p>
-      <h1 className="mt-1 text-3xl md:text-4xl">Resumen</h1>
+    <header className="mb-7 flex items-end justify-between gap-4">
+      <div>
+        <p className="text-sm text-niebla-500 first-letter:uppercase">{hoy}</p>
+        <h1 className="mt-1 text-3xl md:text-4xl">Resumen</h1>
+      </div>
+      <BotonSaldos oculto={oculto} />
     </header>
   );
 }

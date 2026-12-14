@@ -1,13 +1,14 @@
 import Link from "next/link";
-import { obtenerCategorias, obtenerCuentas } from "@/lib/datos";
+import { obtenerCategorias, obtenerCuentas, obtenerDescripcionesUsadas } from "@/lib/datos";
 import { FormularioTransaccion } from "../formulario-transaccion";
 
 export const dynamic = "force-dynamic";
 
 export default async function NuevaTransaccion() {
-  const [cuentas, categorias] = await Promise.all([
+  const [cuentas, categorias, descripciones] = await Promise.all([
     obtenerCuentas(),
     obtenerCategorias(),
+    obtenerDescripcionesUsadas(),
   ]);
 
   return (
@@ -22,7 +23,11 @@ export default async function NuevaTransaccion() {
         <h1 className="mt-1 text-3xl">Registrar</h1>
       </header>
 
-      <FormularioTransaccion cuentas={cuentas} categorias={categorias} />
+      <FormularioTransaccion
+        cuentas={cuentas}
+        categorias={categorias}
+        descripciones={descripciones}
+      />
     </>
   );
 }

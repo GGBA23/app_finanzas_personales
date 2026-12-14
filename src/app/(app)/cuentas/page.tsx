@@ -5,7 +5,9 @@ import {
   obtenerIdentificadores,
   obtenerSaldos,
 } from "@/lib/datos";
-import { money } from "@/lib/formato";
+import { money, saldo } from "@/lib/formato";
+import { saldosOcultos } from "@/lib/privacidad";
+import { BotonSaldos } from "@/components/boton-saldos";
 import { ETIQUETA_TIPO_CUENTA, type Cuenta, type Identificador } from "@/lib/tipos";
 import { EstadoVacio } from "@/components/estado-vacio";
 import { IconoMas } from "@/components/iconos";
@@ -14,6 +16,7 @@ import { alternarActiva } from "./acciones";
 export const dynamic = "force-dynamic";
 
 export default async function PaginaCuentas() {
+  const oculto = await saldosOcultos();
   const [cuentas, saldos, creditos, identificadores] = await Promise.all([
     obtenerCuentas(),
     obtenerSaldos(),
@@ -42,10 +45,13 @@ export default async function PaginaCuentas() {
           </p>
           <h1 className="mt-1 text-3xl md:text-4xl">Cuentas</h1>
         </div>
-        <Link href="/cuentas/nueva" className="btn-primario shrink-0 text-sm">
-          <IconoMas className="h-4 w-4" />
-          Nueva
-        </Link>
+        <div className="flex shrink-0 items-center gap-2">
+          <BotonSaldos oculto={oculto} />
+          <Link href="/cuentas/nueva" className="btn-primario text-sm">
+            <IconoMas className="h-4 w-4" />
+            Nueva
+          </Link>
+        </div>
       </header>
 
       {cuentas.length === 0 ? (
@@ -63,6 +69,7 @@ export default async function PaginaCuentas() {
                   key={c.id}
                   cuenta={c}
                   numeros={numerosDe(c.id)}
+                  oculto={oculto}
                   valor={saldoPorId.get(c.id) ?? Number(c.saldo_inicial)}
                   etiquetaValor="Saldo"
                 />
@@ -77,6 +84,7 @@ export default async function PaginaCuentas() {
                   key={c.id}
                   cuenta={c}
                   numeros={numerosDe(c.id)}
+                  oculto={oculto}
                   valor={creditoPorId.get(c.id) ?? Number(c.limite_credito ?? 0)}
                   etiquetaValor="Disponible"
                 />
@@ -91,6 +99,7 @@ export default async function PaginaCuentas() {
                   key={c.id}
                   cuenta={c}
                   numeros={numerosDe(c.id)}
+                  oculto={oculto}
                   valor={null}
                   etiquetaValor=""
                 />
@@ -121,11 +130,13 @@ function Grupo({
 function FilaCuenta({
   cuenta,
   numeros,
+  oculto,
   valor,
   etiquetaValor,
 }: {
   cuenta: Cuenta;
   numeros: Identificador[];
+  oculto: boolean;
   valor: number | null;
   etiquetaValor: string;
 }) {
@@ -167,10 +178,10 @@ function FilaCuenta({
           <p className="text-xs text-niebla-500">{etiquetaValor}</p>
           <p
             className={`cifra font-semibold ${
-              valor < 0 ? "text-rosa-400" : "text-niebla-100"
+              !oculto && valor < 0 ? "text-rosa-400" : "text-niebla-100"
             }`}
           >
-            {money(valor, cuenta.moneda)}
+            {saldo(valor, cuenta.moneda, oculto)}
           </p>
         </div>
       )}

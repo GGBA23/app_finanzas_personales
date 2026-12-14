@@ -7,6 +7,7 @@ import { crearTransaccion, type EstadoTransaccion } from "./acciones";
 import { validarTransaccion } from "@/lib/validaciones";
 import { money, paraInputDateTime, simbolo } from "@/lib/formato";
 import type { Categoria, Cuenta, TipoTransaccion } from "@/lib/tipos";
+import type { DescripcionUsada } from "@/lib/datos";
 
 const ESTADO_INICIAL: EstadoTransaccion = {
   ok: false,
@@ -31,9 +32,11 @@ const TIPOS: {
 export function FormularioTransaccion({
   cuentas,
   categorias,
+  descripciones = [],
 }: {
   cuentas: Cuenta[];
   categorias: Categoria[];
+  descripciones?: DescripcionUsada[];
 }) {
   const router = useRouter();
   const [estado, accion, enviando] = useActionState(
@@ -51,6 +54,7 @@ export function FormularioTransaccion({
   const [monto, setMonto] = useState("");
   const [tipoCambio, setTipoCambio] = useState("");
   const [fecha, setFecha] = useState(() => paraInputDateTime());
+  const [descripcion, setDescripcion] = useState("");
   const [intentado, setIntentado] = useState(false);
 
   const origen = activas.find((c) => c.id === cuentaId) ?? null;
@@ -83,6 +87,33 @@ export function FormularioTransaccion({
         setCuentaId(validas[0]?.id ?? null);
       }
     }
+  }
+
+  // Sugerencias: primero las usadas con la categoría elegida, luego el resto del mismo tipo.
+  const sugerencias = useMemo(() => {
+    const delTipo = descripciones.filter((d) => d.tipo === tipo);
+    const primero = categoriaId ? delTipo.filter((d) => d.categoriaId === categoriaId) : [];
+    const vistos = new Set<string>();
+    return [...primero, ...delTipo]
+      .map((d) => d.texto)
+      .filter((t) => {
+        const k = t.toLowerCase();
+        if (vistos.has(k)) return false;
+        vistos.add(k);
+        return true;
+      })
+      .slice(0, 60);
+  }, [descripciones, tipo, categoriaId]);
+
+  // Si eliges una descripción conocida y aún no hay categoría, se propone la que usaste.
+  function cambiarDescripcion(texto: string) {
+    setDescripcion(texto);
+    if (categoriaId || tipo === "transferencia") return;
+    const k = texto.trim().toLowerCase();
+    const usada = descripciones.find(
+      (d) => d.tipo === tipo && d.categoriaId && d.texto.toLowerCase() === k,
+    );
+    if (usada) setCategoriaId(usada.categoriaId);
   }
 
   const categoriasDelTipo = categorias.filter(
@@ -312,7 +343,16 @@ export function FormularioTransaccion({
             maxLength={140}
             className="campo"
             placeholder="Almuerzo con Ana"
+            list="descripciones-usadas"
+            autoComplete="off"
+            value={descripcion}
+            onChange={(e) => cambiarDescripcion(e.target.value)}
           />
+          <datalist id="descripciones-usadas">
+            {sugerencias.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
         </div>
       </div>
 
