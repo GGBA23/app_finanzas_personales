@@ -33,6 +33,14 @@ export default async function proxy(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // Una redirección es otra respuesta: lleva las cookies que la sesión renovó
+  // o borró; si no, el navegador conserva el token viejo y lo reintenta siempre.
+  const redirigir = (url: URL) => {
+    const r = NextResponse.redirect(url);
+    response.cookies.getAll().forEach((c) => r.cookies.set(c));
+    return r;
+  };
+
   const { pathname } = request.nextUrl;
   const esPublica = RUTAS_PUBLICAS.some((r) => pathname.startsWith(r));
 
@@ -40,14 +48,14 @@ export default async function proxy(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(url);
+    return redirigir(url);
   }
 
   if (user && pathname === "/login") {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";
-    return NextResponse.redirect(url);
+    return redirigir(url);
   }
 
   return response;
