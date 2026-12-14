@@ -11,6 +11,7 @@ import { BotonSaldos } from "@/components/boton-saldos";
 import { ETIQUETA_TIPO_CUENTA, type Cuenta, type Identificador } from "@/lib/tipos";
 import { EstadoVacio } from "@/components/estado-vacio";
 import { IconoMas } from "@/components/iconos";
+import { TarjetaBanco, esCuentaBcp } from "@/components/tarjeta-banco";
 import { alternarActiva } from "./acciones";
 
 export const dynamic = "force-dynamic";
@@ -65,7 +66,7 @@ export default async function PaginaCuentas() {
           {disponibles.length > 0 && (
             <Grupo titulo="Dinero disponible">
               {disponibles.map((c) => (
-                <FilaCuenta
+                <TarjetaCuenta
                   key={c.id}
                   cuenta={c}
                   numeros={numerosDe(c.id)}
@@ -80,7 +81,7 @@ export default async function PaginaCuentas() {
           {tarjetas.length > 0 && (
             <Grupo titulo="Tarjetas de crédito">
               {tarjetas.map((c) => (
-                <FilaCuenta
+                <TarjetaCuenta
                   key={c.id}
                   cuenta={c}
                   numeros={numerosDe(c.id)}
@@ -95,7 +96,7 @@ export default async function PaginaCuentas() {
           {archivadas.length > 0 && (
             <Grupo titulo="Archivadas">
               {archivadas.map((c) => (
-                <FilaCuenta
+                <TarjetaCuenta
                   key={c.id}
                   cuenta={c}
                   numeros={numerosDe(c.id)}
@@ -122,12 +123,21 @@ function Grupo({
   return (
     <section>
       <h2 className="mb-3 text-xl">{titulo}</h2>
-      <ul className="panel divide-y divide-fondo">{children}</ul>
+      <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{children}</ul>
     </section>
   );
 }
 
-function FilaCuenta({
+/** Colores de cada tarjeta: por moneda en dinero disponible, marino en crédito. */
+const ESTILO = {
+  PEN: { fondo: "bg-turquesa text-marino", suave: "text-marino/65", chip: "bg-marino/10 hover:bg-marino/15" },
+  USD: { fondo: "bg-arena text-marino", suave: "text-arena-osc", chip: "bg-arena-osc/10 hover:bg-arena-osc/15" },
+  EUR: { fondo: "bg-coral text-marino", suave: "text-coral-osc", chip: "bg-coral-osc/10 hover:bg-coral-osc/15" },
+  credito: { fondo: "bg-marino text-fondo", suave: "text-fondo/60", chip: "bg-fondo/10 hover:bg-fondo/15" },
+  archivada: { fondo: "bg-bloque text-tenue", suave: "text-tenue", chip: "bg-fondo hover:bg-borde" },
+} as const;
+
+function TarjetaCuenta({
   cuenta,
   numeros,
   oculto,
@@ -140,67 +150,140 @@ function FilaCuenta({
   valor: number | null;
   etiquetaValor: string;
 }) {
-  const esTarjeta = cuenta.tipo === "tarjeta_credito";
-
-  return (
-    <li className="flex items-center gap-3 px-4 py-4">
-      <div className="min-w-0 flex-1">
+  if (esCuentaBcp(cuenta, numeros)) {
+    return (
+      <li className="relative transition hover:-translate-y-0.5">
         <Link
           href={`/cuentas/${cuenta.id}`}
-          className={`block truncate font-medium hover:text-arena-osc ${
-            cuenta.activa ? "text-marino" : "text-tenue line-through"
-          }`}
+          aria-label={`Ver ${cuenta.nombre}`}
+          className="block rounded-2xl focus-visible:ring-3 focus-visible:ring-turquesa"
         >
-          {cuenta.nombre}
+          <TarjetaBanco
+            cuenta={cuenta}
+            numeros={numeros}
+            oculto={oculto}
+            valor={valor}
+            etiquetaValor={etiquetaValor}
+          />
         </Link>
-        <p className="mt-0.5 text-xs text-suave">
-          {ETIQUETA_TIPO_CUENTA[cuenta.tipo]} · {cuenta.moneda}
-          {esTarjeta && cuenta.limite_credito
-            ? ` · límite ${money(Number(cuenta.limite_credito), cuenta.moneda)}`
-            : ""}
-        </p>
-        {numeros.length > 0 && (
-          <p className="cifra mt-0.5 text-xs text-tenue">
-            {numeros.map((n) => `****${n.ultimos_digitos}`).join(" · ")}
+        <BotonArchivar cuenta={cuenta} className="btn-fantasma mt-1 ml-auto flex text-xs" />
+      </li>
+    );
+  }
+
+  const esTarjeta = cuenta.tipo === "tarjeta_credito";
+  const estilo = !cuenta.activa
+    ? ESTILO.archivada
+    : esTarjeta
+      ? ESTILO.credito
+      : ESTILO[cuenta.moneda];
+
+  const limite = Number(cuenta.limite_credito ?? 0);
+  const usado =
+    esTarjeta && valor !== null && limite > 0
+      ? Math.min(100, Math.max(0, ((limite - valor) / limite) * 100))
+      : null;
+  const negativo = !oculto && valor !== null && valor < 0;
+
+  const pie =
+    numeros.length > 0
+      ? numeros.map((n) => `•••• ${n.ultimos_digitos}`).join("  ")
+      : esTarjeta && (cuenta.fecha_corte || cuenta.fecha_pago)
+        ? [
+            cuenta.fecha_corte && `Corte el ${cuenta.fecha_corte}`,
+            cuenta.fecha_pago && `Pago el ${cuenta.fecha_pago}`,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : "";
+
+  return (
+    <li
+      className={`relative flex flex-col justify-between gap-4 rounded-bloque p-5 transition hover:-translate-y-0.5 ${
+        valor !== null ? "min-h-48" : ""
+      } ${estilo.fondo}`}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className={`text-xs font-medium ${estilo.suave}`}>
+            {ETIQUETA_TIPO_CUENTA[cuenta.tipo]}
           </p>
-        )}
-        {esTarjeta && (cuenta.fecha_corte || cuenta.fecha_pago) && (
-          <p className="mt-0.5 text-xs text-tenue">
-            {cuenta.fecha_corte ? `Corte el ${cuenta.fecha_corte}` : ""}
-            {cuenta.fecha_corte && cuenta.fecha_pago ? " · " : ""}
-            {cuenta.fecha_pago ? `Pago el ${cuenta.fecha_pago}` : ""}
-          </p>
-        )}
+          {/* El enlace cubre toda la tarjeta; el botón de archivar queda por encima. */}
+          <Link
+            href={`/cuentas/${cuenta.id}`}
+            className={`mt-0.5 block truncate text-lg font-bold tracking-tight after:absolute after:inset-0 after:rounded-bloque ${
+              cuenta.activa ? "" : "line-through"
+            }`}
+          >
+            {cuenta.nombre}
+          </Link>
+        </div>
+        <span
+          className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold ${estilo.chip}`}
+        >
+          {cuenta.moneda}
+        </span>
       </div>
 
       {valor !== null && (
-        <div className="shrink-0 text-right">
-          <p className="text-xs text-suave">{etiquetaValor}</p>
+        <div>
+          <p className={`text-xs ${estilo.suave}`}>{etiquetaValor}</p>
           <p
-            className={`cifra font-semibold ${
-              !oculto && valor < 0 ? "text-gasto" : "text-marino"
+            className={`cifra text-2xl font-extrabold tracking-tight ${
+              negativo
+                ? esTarjeta
+                  ? "text-gasto-claro"
+                  : "inline-block rounded-lg bg-bloque px-2 text-gasto"
+                : ""
             }`}
           >
             {saldo(valor, cuenta.moneda, oculto)}
           </p>
+          {usado !== null && (
+            <>
+              <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-fondo/15">
+                <div
+                  className={`h-full rounded-full ${
+                    usado > 90 ? "bg-gasto-claro" : "bg-turquesa"
+                  }`}
+                  style={{ width: `${oculto ? 0 : usado}%` }}
+                />
+              </div>
+              <p className={`cifra mt-1 text-xs ${estilo.suave}`}>
+                de {money(limite, cuenta.moneda)}
+              </p>
+            </>
+          )}
         </div>
       )}
 
-      <form action={alternarActiva} className="shrink-0">
-        <input type="hidden" name="id" value={cuenta.id} />
-        <input type="hidden" name="activa" value={String(cuenta.activa)} />
-        <button
-          type="submit"
-          className="btn-fantasma text-xs"
-          title={
-            cuenta.activa
-              ? "Archivar: deja de aparecer en el resumen, sin borrar su historial"
-              : "Reactivar cuenta"
-          }
-        >
-          {cuenta.activa ? "Archivar" : "Reactivar"}
-        </button>
-      </form>
+      <div className="flex items-center justify-between gap-3">
+        <span className={`cifra truncate text-sm tracking-wide ${estilo.suave}`}>{pie}</span>
+        <BotonArchivar
+          cuenta={cuenta}
+          className={`relative z-10 shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold transition ${estilo.chip}`}
+        />
+      </div>
     </li>
+  );
+}
+
+function BotonArchivar({ cuenta, className }: { cuenta: Cuenta; className: string }) {
+  return (
+    <form action={alternarActiva} className="contents">
+      <input type="hidden" name="id" value={cuenta.id} />
+      <input type="hidden" name="activa" value={String(cuenta.activa)} />
+      <button
+        type="submit"
+        className={className}
+        title={
+          cuenta.activa
+            ? "Archivar: deja de aparecer en el resumen, sin borrar su historial"
+            : "Reactivar cuenta"
+        }
+      >
+        {cuenta.activa ? "Archivar" : "Reactivar"}
+      </button>
+    </form>
   );
 }

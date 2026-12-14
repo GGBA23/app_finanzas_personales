@@ -3,12 +3,15 @@
 import { useState } from "react";
 import {
   ETIQUETA_IDENTIFICADOR,
+  esTarjeta,
   identificadoresPermitidos,
+  type Banco,
   type TipoCuenta,
   type TipoIdentificador,
 } from "@/lib/tipos";
+import { SelectorTarjeta } from "./selector-tarjeta";
 
-type Fila = { clave: number; tipo: TipoIdentificador; digitos: string };
+export type Fila = { clave: number; tipo: TipoIdentificador; digitos: string; red: string };
 
 const AYUDA: Record<TipoIdentificador, string> = {
   cuenta: "Los últimos 4 dígitos del número de cuenta (aparece como **** 7310 en los correos).",
@@ -17,16 +20,38 @@ const AYUDA: Record<TipoIdentificador, string> = {
 };
 
 /**
- * Campos "ident_tipo" / "ident_digitos" que lee crearCuenta.
- * Se monta con key={tipoCuenta}: al cambiar el tipo, vuelve a empezar.
+ * Campos "ident_tipo" / "ident_digitos" / "ident_red" que lee crearCuenta (uno de cada por fila).
+ * Se monta con key={tipoCuenta + banco}: al cambiar el tipo o el banco, vuelve a empezar.
  */
-export function NumerosAsociados({ tipoCuenta }: { tipoCuenta: TipoCuenta }) {
+export function filasIniciales(tipoCuenta: TipoCuenta): Fila[] {
+  return identificadoresPermitidos(tipoCuenta).map((tipo, i) => ({
+    clave: i,
+    tipo,
+    digitos: "",
+    red: "",
+  }));
+}
+
+export function NumerosAsociados({
+  tipoCuenta,
+  banco,
+  alCambiar,
+}: {
+  tipoCuenta: TipoCuenta;
+  banco: Banco | null;
+  /** Avisa cada cambio de las filas (para la vista previa de la tarjeta). */
+  alCambiar?: (filas: Fila[]) => void;
+}) {
   const permitidos = identificadoresPermitidos(tipoCuenta);
-  const [filas, setFilas] = useState<Fila[]>(() =>
-    permitidos.map((tipo, i) => ({ clave: i, tipo, digitos: "" })),
-  );
+  const [filas, setFilasLocal] = useState<Fila[]>(() => filasIniciales(tipoCuenta));
 
   if (permitidos.length === 0) return null;
+
+  const setFilas = (cambiar: (fs: Fila[]) => Fila[]) => {
+    const nuevas = cambiar(filas);
+    setFilasLocal(nuevas);
+    alCambiar?.(nuevas);
+  };
 
   const actualizar = (clave: number, cambio: Partial<Fila>) =>
     setFilas((fs) => fs.map((f) => (f.clave === clave ? { ...f, ...cambio } : f)));
@@ -101,6 +126,18 @@ export function NumerosAsociados({ tipoCuenta }: { tipoCuenta: TipoCuenta }) {
               </button>
             )}
           </div>
+          {esTarjeta(f.tipo) ? (
+            <SelectorTarjeta
+              name="ident_red"
+              banco={banco}
+              tipo={f.tipo}
+              valor={f.red}
+              alCambiar={(red) => actualizar(f.clave, { red })}
+              className="campo mt-2"
+            />
+          ) : (
+            <input type="hidden" name="ident_red" value="" />
+          )}
           <p className="mt-1.5 text-xs text-tenue">{AYUDA[f.tipo]}</p>
         </div>
       ))}
@@ -110,7 +147,7 @@ export function NumerosAsociados({ tipoCuenta }: { tipoCuenta: TipoCuenta }) {
         onClick={() =>
           setFilas((fs) => [
             ...fs,
-            { clave: Math.max(0, ...fs.map((x) => x.clave)) + 1, tipo: permitidos.at(-1)!, digitos: "" },
+            { clave: Math.max(0, ...fs.map((x) => x.clave)) + 1, tipo: permitidos.at(-1)!, digitos: "", red: "" },
           ])
         }
         className="btn-fantasma"

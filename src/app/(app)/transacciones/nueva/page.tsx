@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { EnlaceVolver } from "@/components/enlace-volver";
 import { obtenerCategorias, obtenerCuentas, obtenerDescripcionesUsadas } from "@/lib/datos";
 import { FormularioTransaccion } from "../formulario-transaccion";
 
@@ -14,12 +14,7 @@ export default async function NuevaTransaccion() {
   return (
     <>
       <header className="mb-7">
-        <Link
-          href="/transacciones"
-          className="text-sm font-medium text-suave hover:text-marino"
-        >
-          Movimientos
-        </Link>
+        <EnlaceVolver href="/transacciones">Movimientos</EnlaceVolver>
         <h1 className="mt-1 text-3xl">Registrar</h1>
       </header>
 
