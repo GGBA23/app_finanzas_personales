@@ -1,20 +1,24 @@
 "use client";
 
-import { useActionState, useEffect, useRef } from "react";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { agregarIdentificador, type EstadoCuenta } from "../acciones";
-import { ETIQUETA_IDENTIFICADOR, type TipoIdentificador } from "@/lib/tipos";
+import { ETIQUETA_IDENTIFICADOR, esTarjeta, type Banco, type TipoIdentificador } from "@/lib/tipos";
+import { SelectorTarjeta } from "../selector-tarjeta";
 
 const inicial: EstadoCuenta = { error: null };
 
 export function AgregarNumero({
   cuentaId,
+  banco,
   permitidos,
 }: {
   cuentaId: number;
+  banco: Banco | null;
   permitidos: TipoIdentificador[];
 }) {
   const [estado, accion, enviando] = useActionState(agregarIdentificador, inicial);
   const form = useRef<HTMLFormElement>(null);
+  const [tipo, setTipo] = useState<TipoIdentificador>(permitidos[0]);
 
   // Tras guardar con éxito, se limpia el campo para cargar otro.
   useEffect(() => {
@@ -25,7 +29,13 @@ export function AgregarNumero({
     <form ref={form} action={accion} className="space-y-3">
       <input type="hidden" name="cuenta_id" value={cuentaId} />
       <div className="flex gap-2">
-        <select name="tipo" className="campo flex-1" aria-label="Tipo de número">
+        <select
+          name="tipo"
+          value={tipo}
+          onChange={(e) => setTipo(e.target.value as TipoIdentificador)}
+          className="campo flex-1"
+          aria-label="Tipo de número"
+        >
           {permitidos.map((t) => (
             <option key={t} value={t}>
               {ETIQUETA_IDENTIFICADOR[t]}
@@ -48,6 +58,7 @@ export function AgregarNumero({
           />
         </div>
       </div>
+      {esTarjeta(tipo) && <SelectorTarjeta key={tipo} name="red" banco={banco} tipo={tipo} />}
       {estado.error && (
         <p className="aviso-error">
           {estado.error}

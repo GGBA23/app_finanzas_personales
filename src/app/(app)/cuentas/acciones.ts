@@ -9,6 +9,10 @@ import {
   ETIQUETA_IDENTIFICADOR,
   MONEDAS,
   identificadoresPermitidos,
+  BANCOS,
+  leerTarjeta,
+  type Banco,
+  type DatosTarjeta,
   type Moneda,
   type TipoCuenta,
   type TipoIdentificador,
@@ -17,7 +21,8 @@ import {
 export type EstadoCuenta = { error: string | null };
 
 const TIPOS: TipoCuenta[] = ["debito", "efectivo", "ahorro", "tarjeta_credito"];
-const BANCO = "BCP";
+/** Banco por defecto de los números (las cuentas de antes de la migración 05 son del BCP). */
+const BANCO_POR_DEFECTO: Banco = "BCP";
 
 function numeroOpcional(v: FormDataEntryValue | null): number | null {
   const s = String(v ?? "").trim();
@@ -26,7 +31,36 @@ function numeroOpcional(v: FormDataEntryValue | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-type NuevoIdentificador = { tipo: TipoIdentificador; ultimos_digitos: string };
+type NuevoIdentificador = {
+  tipo: TipoIdentificador;
+  ultimos_digitos: string;
+  tarjeta: DatosTarjeta;
+};
+
+/** Solo los datos de tarjeta con valor viajan a la base: así anda aunque falte una migración. */
+function soloConValor(t: DatosTarjeta) {
+  return Object.fromEntries(Object.entries(t).filter(([, v]) => v !== null));
+}
+
+function filaIdentificador(i: NuevoIdentificador, cuentaId: number, banco: Banco) {
+  return {
+    tipo: i.tipo,
+    ultimos_digitos: i.ultimos_digitos,
+    ...soloConValor(i.tarjeta),
+    cuenta_id: cuentaId,
+    banco,
+  };
+}
+
+function mensajeErrorColumna(mensaje: string) {
+  return /column .*(red|categoria|programa|banco)/i.test(mensaje)
+    ? "Faltan migraciones: ejecuta sql/04-red-tarjetas.sql y sql/05-banco-y-modelo-tarjeta.sql en Supabase."
+    : mensaje;
+}
+
+function bancoDe(cuenta: { banco?: Banco | null }): Banco {
+  return cuenta.banco ?? BANCO_POR_DEFECTO;
+}
 
 /**
  * Valida los números a asociar: formato, que correspondan al tipo de cuenta,
@@ -35,6 +69,7 @@ type NuevoIdentificador = { tipo: TipoIdentificador; ultimos_digitos: string };
 async function validarIdentificadores(
   supabase: SupabaseClient,
   tipoCuenta: TipoCuenta,
+  banco: Banco,
   lista: NuevoIdentificador[],
 ): Promise<string | null> {
   const permitidos = identificadoresPermitidos(tipoCuenta);
@@ -56,7 +91,7 @@ async function validarIdentificadores(
   const { data } = await supabase
     .from("cuenta_identificadores")
     .select("tipo, ultimos_digitos, cuenta:cuentas (nombre)")
-    .eq("banco", BANCO)
+    .eq("banco", banco)
     .in("ultimos_digitos", lista.map((i) => i.ultimos_digitos));
 
   for (const existente of (data ?? []) as unknown as {
@@ -71,11 +106,16 @@ async function validarIdentificadores(
   return null;
 }
 
-function leerIdentificadores(formData: FormData): NuevoIdentificador[] {
+function leerIdentificadores(formData: FormData, banco: Banco | null): NuevoIdentificador[] {
   const tipos = formData.getAll("ident_tipo").map(String);
   const digitos = formData.getAll("ident_digitos").map((d) => String(d).trim());
+  const redes = formData.getAll("ident_red");
   return tipos
-    .map((tipo, i) => ({ tipo: tipo as TipoIdentificador, ultimos_digitos: digitos[i] ?? "" }))
+    .map((tipo, i) => ({
+      tipo: tipo as TipoIdentificador,
+      ultimos_digitos: digitos[i] ?? "",
+      tarjeta: leerTarjeta(redes[i], tipo as TipoIdentificador, banco),
+    }))
     .filter((i) => i.ultimos_digitos !== "");
 }
 
@@ -87,6 +127,9 @@ export async function crearCuenta(
   const tipo = String(formData.get("tipo") ?? "") as TipoCuenta;
   const moneda = String(formData.get("moneda") ?? "") as Moneda;
   const esTarjeta = tipo === "tarjeta_credito";
+  // El efectivo no es de ningún banco.
+  const banco =
+    tipo === "efectivo" ? null : (String(formData.get("banco") ?? "") as Banco);
 
   const saldoInicial = esTarjeta ? 0 : (numeroOpcional(formData.get("saldo_inicial")) ?? 0);
   const limiteCredito = numeroOpcional(formData.get("limite_credito"));
@@ -96,6 +139,9 @@ export async function crearCuenta(
   if (!nombre) return { error: "Ponle un nombre a la cuenta." };
   if (!TIPOS.includes(tipo)) return { error: "Elige el tipo de cuenta." };
   if (!MONEDAS.includes(moneda)) return { error: "Elige la moneda." };
+  if (banco !== null && !BANCOS.some((b) => b.valor === banco)) {
+    return { error: "Elige el banco de la cuenta." };
+  }
 
   if (esTarjeta) {
     // chk_tarjeta_credito_campos
@@ -113,8 +159,13 @@ export async function crearCuenta(
   }
 
   const supabase = await createClient();
-  const identificadores = leerIdentificadores(formData);
-  const errorIdent = await validarIdentificadores(supabase, tipo, identificadores);
+  const identificadores = leerIdentificadores(formData, banco);
+  const errorIdent = await validarIdentificadores(
+    supabase,
+    tipo,
+    banco ?? BANCO_POR_DEFECTO,
+    identificadores,
+  );
   if (errorIdent) return { error: errorIdent };
 
   const { data: cuenta, error } = await supabase
@@ -127,20 +178,23 @@ export async function crearCuenta(
       limite_credito: esTarjeta ? limiteCredito : null,
       fecha_corte: esTarjeta ? fechaCorte : null,
       fecha_pago: esTarjeta ? fechaPago : null,
+      ...(banco ? { banco } : {}),
     })
     .select("id")
     .single();
 
-  if (error) return { error: `No se pudo crear la cuenta: ${error.message}` };
+  if (error) return { error: `No se pudo crear la cuenta: ${mensajeErrorColumna(error.message)}` };
 
   if (identificadores.length) {
     const { error: errorInsert } = await supabase.from("cuenta_identificadores").insert(
-      identificadores.map((i) => ({ ...i, cuenta_id: cuenta.id, banco: BANCO })),
+      identificadores.map((i) => filaIdentificador(i, cuenta.id, banco ?? BANCO_POR_DEFECTO)),
     );
     if (errorInsert) {
       // Sin movimientos todavía: se deshace la cuenta para no dejarla a medias.
       await supabase.from("cuentas").delete().eq("id", cuenta.id);
-      return { error: `No se pudieron guardar los números asociados: ${errorInsert.message}` };
+      return {
+        error: `No se pudieron guardar los números asociados: ${mensajeErrorColumna(errorInsert.message)}`,
+      };
     }
     await procesarPendientes(supabase);
   }
@@ -167,26 +221,31 @@ export async function agregarIdentificador(
   formData: FormData,
 ): Promise<EstadoCuenta> {
   const cuentaId = Number(formData.get("cuenta_id"));
-  const nuevo: NuevoIdentificador = {
-    tipo: String(formData.get("tipo")) as TipoIdentificador,
-    ultimos_digitos: String(formData.get("ultimos_digitos") ?? "").trim(),
-  };
+  const tipo = String(formData.get("tipo")) as TipoIdentificador;
 
   const supabase = await createClient();
+  // select("*"): funciona tenga o no la columna banco (migración 05).
   const { data: cuenta } = await supabase
     .from("cuentas")
-    .select("id, tipo")
+    .select("*")
     .eq("id", cuentaId)
     .maybeSingle();
   if (!cuenta) return { error: "La cuenta no existe." };
+  const banco = bancoDe(cuenta);
 
-  const errorIdent = await validarIdentificadores(supabase, cuenta.tipo as TipoCuenta, [nuevo]);
+  const nuevo: NuevoIdentificador = {
+    tipo,
+    ultimos_digitos: String(formData.get("ultimos_digitos") ?? "").trim(),
+    tarjeta: leerTarjeta(formData.get("red"), tipo, banco),
+  };
+
+  const errorIdent = await validarIdentificadores(supabase, cuenta.tipo as TipoCuenta, banco, [nuevo]);
   if (errorIdent) return { error: errorIdent };
 
   const { error } = await supabase
     .from("cuenta_identificadores")
-    .insert({ ...nuevo, cuenta_id: cuentaId, banco: BANCO });
-  if (error) return { error: `No se pudo guardar: ${error.message}` };
+    .insert(filaIdentificador(nuevo, cuentaId, banco));
+  if (error) return { error: `No se pudo guardar: ${mensajeErrorColumna(error.message)}` };
 
   // Correos que esperaban este número se registran ahora.
   await procesarPendientes(supabase);
@@ -205,4 +264,60 @@ export async function eliminarIdentificador(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("cuenta_identificadores").delete().eq("id", id);
   revalidatePath(`/cuentas/${cuentaId}`);
+}
+
+export type EstadoTarjetas = { error: string | null; guardado: boolean };
+
+/**
+ * Guarda el modelo o la red de las tarjetas de una cuenta (campos red_<id> y
+ * tipo_<id>, con valores "modelo:…" o "red:…").
+ */
+export async function guardarTarjetas(
+  _previo: EstadoTarjetas,
+  formData: FormData,
+): Promise<EstadoTarjetas> {
+  const cuentaId = Number(formData.get("cuenta_id"));
+  const supabase = await createClient();
+  const { data: cuenta } = await supabase
+    .from("cuentas")
+    .select("*")
+    .eq("id", cuentaId)
+    .maybeSingle();
+  if (!cuenta) return { error: "La cuenta no existe.", guardado: false };
+  const banco = bancoDe(cuenta);
+
+  const cambios = [...formData.keys()]
+    .filter((k) => k.startsWith("red_"))
+    .map((k) => {
+      const id = Number(k.slice(4));
+      const tipo = String(formData.get(`tipo_${id}`)) as TipoIdentificador;
+      return { id, tarjeta: leerTarjeta(formData.get(k), tipo, banco) };
+    })
+    .filter((c) => Number.isFinite(c.id));
+
+  for (const c of cambios) {
+    const conModelo = c.tarjeta.programa !== null || c.tarjeta.categoria !== null;
+    // Sin modelo solo se escribe la red: así basta la migración 04.
+    let { error } = await supabase
+      .from("cuenta_identificadores")
+      .update(conModelo ? c.tarjeta : { red: c.tarjeta.red })
+      .eq("id", c.id)
+      .eq("cuenta_id", cuentaId);
+    // Si tenía un modelo antes, se le quita (sin la migración 05 no hay nada que quitar).
+    if (!error && !conModelo) {
+      ({ error } = await supabase
+        .from("cuenta_identificadores")
+        .update({ categoria: null, programa: null })
+        .eq("id", c.id)
+        .or("programa.not.is.null,categoria.not.is.null"));
+      if (error && /column/i.test(error.message)) error = null;
+    }
+    if (error) {
+      return { error: `No se pudo guardar: ${mensajeErrorColumna(error.message)}`, guardado: false };
+    }
+  }
+
+  revalidatePath(`/cuentas/${cuentaId}`);
+  revalidatePath("/cuentas");
+  return { error: null, guardado: true };
 }

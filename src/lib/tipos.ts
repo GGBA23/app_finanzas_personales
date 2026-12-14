@@ -19,9 +19,22 @@ export const ETIQUETA_TIPO_CUENTA: Record<TipoCuenta, string> = {
   tarjeta_credito: "Tarjeta de crédito",
 };
 
+/** Bancos que se pueden elegir al crear una cuenta (columna `banco`, migración 05). */
+export type Banco = "BCP" | "INTERBANK" | "BBVA" | "SCOTIABANK" | "OTRO";
+
+export const BANCOS: { valor: Banco; etiqueta: string }[] = [
+  { valor: "BCP", etiqueta: "BCP · Banco de Crédito del Perú" },
+  { valor: "INTERBANK", etiqueta: "Interbank" },
+  { valor: "BBVA", etiqueta: "BBVA" },
+  { valor: "SCOTIABANK", etiqueta: "Scotiabank" },
+  { valor: "OTRO", etiqueta: "Otro banco" },
+];
+
 export type Cuenta = {
   id: number;
   nombre: string;
+  /** Ausente si la migración 05 aún no se ejecutó; null en efectivo. */
+  banco?: Banco | null;
   tipo: TipoCuenta;
   moneda: Moneda;
   saldo_inicial: number;
@@ -87,12 +100,117 @@ export function identificadoresPermitidos(tipo: TipoCuenta): TipoIdentificador[]
   return ["cuenta", "tarjeta_debito"];
 }
 
+/** Red de pago de una tarjeta (columna `red`, migración 04). */
+export type RedTarjeta = "visa" | "mastercard" | "amex" | "diners";
+
+export const REDES: { valor: RedTarjeta; etiqueta: string }[] = [
+  { valor: "visa", etiqueta: "Visa" },
+  { valor: "mastercard", etiqueta: "Mastercard" },
+  { valor: "amex", etiqueta: "American Express" },
+  { valor: "diners", etiqueta: "Diners Club" },
+];
+
+export function esTarjeta(tipo: TipoIdentificador) {
+  return tipo === "tarjeta_debito" || tipo === "tarjeta_credito";
+}
+
+export type CategoriaTarjeta = "clasica" | "oro" | "platinum" | "signature" | "infinite";
+export type ProgramaTarjeta = "latam_pass" | "qore";
+
+/**
+ * Modelos de tarjeta con diseño propio. Elegir uno fija la red, la categoría y
+ * el programa de la tarjeta.
+ */
+export const MODELOS_TARJETA = [
+  {
+    id: "bcp_latam_pass_platinum",
+    banco: "BCP",
+    tipo: "tarjeta_credito",
+    red: "visa",
+    categoria: "platinum",
+    programa: "latam_pass",
+    etiqueta: "Visa Platinum LATAM Pass",
+  },
+  {
+    id: "bcp_qore_platinum",
+    banco: "BCP",
+    tipo: "tarjeta_credito",
+    red: "visa",
+    categoria: "platinum",
+    programa: "qore",
+    etiqueta: "Visa Platinum Qore",
+  },
+] as const satisfies readonly {
+  id: string;
+  banco: Banco;
+  tipo: TipoIdentificador;
+  red: RedTarjeta;
+  categoria: CategoriaTarjeta;
+  programa: ProgramaTarjeta;
+  etiqueta: string;
+}[];
+
+export type ModeloTarjeta = (typeof MODELOS_TARJETA)[number];
+
+/** Datos de una tarjeta que se eligen en el selector "Tarjeta". */
+export type DatosTarjeta = {
+  red: RedTarjeta | null;
+  categoria: CategoriaTarjeta | null;
+  programa: ProgramaTarjeta | null;
+};
+
+export function modelosPara(banco: Banco | null | undefined, tipo: TipoIdentificador) {
+  return MODELOS_TARJETA.filter((m) => m.banco === banco && m.tipo === tipo);
+}
+
+/**
+ * El selector manda "modelo:<id>" o "red:<red>". Solo vale para números de tarjeta;
+ * un modelo de otro banco o tipo se ignora.
+ */
+export function leerTarjeta(
+  valor: unknown,
+  tipo: TipoIdentificador,
+  banco: Banco | null | undefined,
+): DatosTarjeta {
+  const vacio: DatosTarjeta = { red: null, categoria: null, programa: null };
+  if (!esTarjeta(tipo)) return vacio;
+  const [clase, clave] = String(valor ?? "").split(":");
+  if (clase === "modelo") {
+    const m = modelosPara(banco, tipo).find((x) => x.id === clave);
+    return m ? { red: m.red, categoria: m.categoria, programa: m.programa } : vacio;
+  }
+  if (clase === "red" && REDES.some((r) => r.valor === clave)) {
+    return { ...vacio, red: clave as RedTarjeta };
+  }
+  return vacio;
+}
+
+/** Valor del selector para una tarjeta ya guardada. */
+export function valorTarjeta(i: Pick<Identificador, "red" | "categoria" | "programa">) {
+  const m = MODELOS_TARJETA.find(
+    (x) => x.programa === i.programa && x.categoria === i.categoria && x.red === i.red,
+  );
+  if (m) return `modelo:${m.id}`;
+  return i.red ? `red:${i.red}` : "";
+}
+
+export function modeloDe(i: Pick<Identificador, "red" | "categoria" | "programa">) {
+  return MODELOS_TARJETA.find(
+    (x) => x.programa === i.programa && x.categoria === i.categoria && x.red === i.red,
+  );
+}
+
 export type Identificador = {
   id: number;
   cuenta_id: number;
   tipo: TipoIdentificador;
   ultimos_digitos: string;
   banco: string;
+  /** Ausente si la migración 04 aún no se ejecutó. */
+  red?: RedTarjeta | null;
+  /** Ausentes si la migración 05 aún no se ejecutó. */
+  categoria?: CategoriaTarjeta | null;
+  programa?: ProgramaTarjeta | null;
 };
 
 export type ReglaCategoria = {

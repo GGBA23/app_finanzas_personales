@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   obtenerCreditos,
@@ -11,10 +10,16 @@ import { saldosOcultos } from "@/lib/privacidad";
 import { BotonSaldos } from "@/components/boton-saldos";
 import {
   ETIQUETA_IDENTIFICADOR,
+  BANCOS,
   ETIQUETA_TIPO_CUENTA,
+  esTarjeta as esNumeroDeTarjeta,
+  valorTarjeta,
   identificadoresPermitidos,
 } from "@/lib/tipos";
 import { eliminarIdentificador } from "../acciones";
+import { EnlaceVolver } from "@/components/enlace-volver";
+import { GuardarTarjetas } from "./guardar-tarjetas";
+import { SelectorTarjeta } from "../selector-tarjeta";
 import { AgregarNumero } from "./agregar-numero";
 
 export const dynamic = "force-dynamic";
@@ -39,16 +44,19 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
     ? Number(creditos.find((c) => c.cuenta_id === cuentaId)?.credito_disponible ?? 0)
     : Number(saldos.find((s) => s.cuenta_id === cuentaId)?.saldo_actual ?? cuenta.saldo_inicial);
   const permitidos = identificadoresPermitidos(cuenta.tipo);
+  const hayTarjetas = identificadores.some((i) => esNumeroDeTarjeta(i.tipo));
+  // Cuentas de antes de la migración 05 (sin banco) son del BCP.
+  const banco = cuenta.tipo === "efectivo" ? null : (cuenta.banco ?? "BCP");
+  const nombreBanco = BANCOS.find((b) => b.valor === banco)?.etiqueta.split(" · ")[0];
 
   return (
     <>
       <header className="mb-7">
-        <Link href="/cuentas" className="text-sm font-medium text-suave hover:text-marino">
-          Cuentas
-        </Link>
+        <EnlaceVolver href="/cuentas">Cuentas</EnlaceVolver>
         <h1 className="mt-1 text-3xl">{cuenta.nombre}</h1>
         <p className="mt-1 text-sm text-suave">
           {ETIQUETA_TIPO_CUENTA[cuenta.tipo]} · {cuenta.moneda}
+          {nombreBanco && ` · ${nombreBanco}`}
           {!cuenta.activa && " · archivada"}
         </p>
       </header>
@@ -75,7 +83,8 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
           </p>
 
           {identificadores.length > 0 && (
-            <ul className="panel mb-4 divide-y divide-fondo">
+            <div className="panel mb-4 overflow-hidden">
+            <ul className="divide-y divide-fondo">
               {identificadores.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
                   <div>
@@ -84,6 +93,19 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
                       {ETIQUETA_IDENTIFICADOR[i.tipo]} · {i.banco}
                     </p>
                   </div>
+                  {esNumeroDeTarjeta(i.tipo) && (
+                    <div className="ml-auto">
+                      <input type="hidden" form="redes" name={`tipo_${i.id}`} value={i.tipo} />
+                      <SelectorTarjeta
+                        name={`red_${i.id}`}
+                        banco={banco}
+                        tipo={i.tipo}
+                        valor={valorTarjeta(i)}
+                        form="redes"
+                        className="campo w-auto max-w-56 py-2 text-sm"
+                      />
+                    </div>
+                  )}
                   <form action={eliminarIdentificador}>
                     <input type="hidden" name="id" value={i.id} />
                     <input type="hidden" name="cuenta_id" value={cuentaId} />
@@ -94,10 +116,16 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
                 </li>
               ))}
             </ul>
+            {hayTarjetas && (
+              <div className="border-t border-fondo">
+                <GuardarTarjetas id="redes" cuentaId={cuentaId} />
+              </div>
+            )}
+            </div>
           )}
 
           <div className="panel p-5">
-            <AgregarNumero cuentaId={cuentaId} permitidos={permitidos} />
+            <AgregarNumero cuentaId={cuentaId} banco={banco} permitidos={permitidos} />
           </div>
         </section>
       ) : (
