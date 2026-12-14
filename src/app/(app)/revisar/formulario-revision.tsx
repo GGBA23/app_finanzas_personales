@@ -47,7 +47,7 @@ export function FormularioRevision({
   const [tipo, setTipo] = useState<TipoTransaccion>(propuesta.tipo);
   const [cuentaId, setCuentaId] = useState(propuesta.cuentaId);
   const [destinoId, setDestinoId] = useState(propuesta.destinoId);
-  const [recibido, setRecibido] = useState("");
+  const [recibido, setRecibido] = useState(datos.recibido ? String(datos.recibido) : "");
 
   const activas = cuentas.filter((c) => c.activa);
   // Los 3 formatos actuales salen de una cuenta bancaria (no efectivo ni tarjeta de crédito).

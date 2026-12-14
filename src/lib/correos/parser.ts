@@ -33,6 +33,8 @@ export type DatosCorreo = {
   destino: ReferenciaCuenta | null;
   /** Comercio (consumos) o destinatario (transferencias a terceros). */
   contraparte: string | null;
+  /** Cambio de moneda: cuánto llegó en la otra moneda, según la boleta de la casa de cambio. */
+  recibido?: number | null;
 };
 
 export type ResultadoLectura =

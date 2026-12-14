@@ -149,7 +149,9 @@ export async function contarPendientes(): Promise<number> {
   const { count, error } = await supabase
     .from("eventos_entrada")
     .select("id", { count: "exact", head: true })
-    .in("estado", ["pendiente", "error"]);
+    .in("estado", ["pendiente", "error"])
+    // Las boletas de Kambista esperan solas al correo del BCP; solo se muestran si fallan.
+    .or("banco.eq.BCP,estado.eq.error");
   if (error) return 0;
   return count ?? 0;
 }
@@ -160,6 +162,8 @@ export async function obtenerEventosPorRevisar(): Promise<EventoEntrada[]> {
     .from("eventos_entrada")
     .select("*")
     .in("estado", ["pendiente", "error"])
+    // Las boletas de Kambista esperan solas al correo del BCP; solo se muestran si fallan.
+    .or("banco.eq.BCP,estado.eq.error")
     .order("recibido_en", { ascending: false, nullsFirst: false })
     .limit(100);
   if (error) return [];

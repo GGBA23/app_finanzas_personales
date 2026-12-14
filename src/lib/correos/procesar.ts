@@ -11,6 +11,7 @@ import type {
 import { normalizar, type DatosCorreo, type ReferenciaCuenta } from "./parser";
 import { anteriorAlSaldoInicial } from "./saldo-inicial";
 import { casaDeCambio } from "./casas-cambio";
+import { recibidoSegunBoleta, type DatosBoleta } from "./boleta-cambio";
 
 /**
  * Convierte un evento (correo ya leído) en una transacción.
@@ -115,11 +116,15 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
       (c) => c.activa && (c.tipo === "debito" || c.tipo === "ahorro") && c.moneda !== datos.moneda,
     );
     destino = candidatas.length === 1 ? candidatas[0] : null;
-    faltantes.push(
-      destino
-        ? `Cambio de moneda en ${casa}: falta cuánto recibiste en ${destino.moneda}.`
-        : `Cambio de moneda en ${casa}: elige la cuenta donde recibiste el dinero y cuánto llegó.`,
-    );
+    if (!destino) {
+      faltantes.push(
+        datos.recibido
+          ? `Cambio de moneda en ${casa}: elige la cuenta donde recibiste el dinero.`
+          : `Cambio de moneda en ${casa}: elige la cuenta donde recibiste el dinero y cuánto llegó.`,
+      );
+    } else if (!datos.recibido) {
+      faltantes.push(`Cambio de moneda en ${casa}: falta cuánto recibiste en ${destino.moneda}.`);
+    }
   }
 
   const tipo: TipoTransaccion =
@@ -129,7 +134,8 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
       ? "transferencia"
       : "gasto";
 
-  if (tipo === "transferencia" && !destino && datos.destino) {
+  // En un cambio, el número de destino es la cuenta de la casa de cambio: no se asocia.
+  if (tipo === "transferencia" && !destino && datos.destino && !casa) {
     faltantes.push(`${describirReferencia(datos.destino)} no está asociada a ninguna cuenta.`);
   }
 
@@ -273,8 +279,9 @@ export async function procesarEvento(
     return { estado: evento.estado, motivo: evento.motivo };
   }
 
+  const datos = await completarConBoleta(db, evento);
   const contexto = ctx ?? (await cargarContexto(db));
-  const propuesta = proponer(evento.datos, contexto);
+  const propuesta = proponer(datos, contexto);
 
   // Aunque falten datos, si la cuenta ya se reconoce y es posterior, no hay nada que revisar.
   const previa = anteriorAlSaldoInicial(propuesta, contexto);
@@ -288,7 +295,8 @@ export async function procesarEvento(
     await actualizarEvento(db, evento.id, "pendiente", motivo);
     return { estado: "pendiente", motivo };
   }
-  return registrar(db, evento, propuesta, contexto);
+  const tipoCambio = propuesta.casaDeCambio && datos.recibido ? datos.recibido / datos.monto : null;
+  return registrar(db, evento, propuesta, contexto, tipoCambio);
 }
 
 /**
@@ -300,6 +308,7 @@ export async function procesarPendientes(db: SupabaseClient) {
     .from("eventos_entrada")
     .select("*")
     .eq("estado", "pendiente")
+    .eq("banco", "BCP")
     .not("datos", "is", null)
     .order("recibido_en");
   const eventos = (data ?? []) as EventoEntrada[];
@@ -312,4 +321,89 @@ export async function procesarPendientes(db: SupabaseClient) {
     if (r.estado === "registrado") registrados++;
   }
   return { registrados };
+}
+
+// ---------------------------------------------------------------------------
+// Boletas de casas de cambio
+// ---------------------------------------------------------------------------
+
+/** Las boletas recibidas esperan, fuera de "Por revisar", al correo del BCP de su cambio. */
+export const BANCO_BOLETAS = "Kambista";
+
+function esEnvioAKambista(datos: DatosCorreo) {
+  return datos.formato === "transferencia_terceros" && casaDeCambio(datos.contraparte) === BANCO_BOLETAS;
+}
+
+async function guardarRecibido(db: SupabaseClient, evento: EventoEntrada, recibido: number) {
+  const datos = { ...evento.datos!, recibido };
+  await db
+    .from("eventos_entrada")
+    .update({ datos, actualizado_en: new Date().toISOString() })
+    .eq("id", evento.id);
+  return datos;
+}
+
+/**
+ * Correo del BCP de un envío a Kambista: si la boleta llegó antes,
+ * toma de ella cuánto llegó y la da por usada.
+ */
+async function completarConBoleta(db: SupabaseClient, evento: EventoEntrada): Promise<DatosCorreo> {
+  const datos = evento.datos!;
+  if (datos.recibido || !esEnvioAKambista(datos)) return datos;
+
+  const { data } = await db
+    .from("eventos_entrada")
+    .select("id, datos")
+    .eq("banco", BANCO_BOLETAS)
+    .eq("estado", "pendiente")
+    .not("datos", "is", null);
+  for (const b of (data ?? []) as { id: number; datos: DatosBoleta }[]) {
+    const recibido = recibidoSegunBoleta(datos, b.datos);
+    if (recibido === null) continue;
+    await actualizarEvento(db, b.id, "registrado", `Completó el cambio del correo #${evento.id}.`);
+    return guardarRecibido(db, evento, recibido);
+  }
+  return datos;
+}
+
+/**
+ * Boleta recién recibida: busca el envío a Kambista que avisó el BCP.
+ * Si está pendiente, lo completa y lo registra; si ya estaba registrado,
+ * la boleta no hace falta; si aún no llega, la boleta espera.
+ */
+export async function procesarBoleta(
+  db: SupabaseClient,
+  boleta: { id: number; datos: DatosBoleta },
+): Promise<ResultadoProceso> {
+  const desde = new Date(Date.parse(boleta.datos.fecha) - 4 * 86_400_000).toISOString();
+  const { data } = await db
+    .from("eventos_entrada")
+    .select("*")
+    .eq("banco", "BCP")
+    .eq("formato", "transferencia_terceros")
+    .gte("recibido_en", desde)
+    .order("recibido_en");
+  const envios = ((data ?? []) as EventoEntrada[]).filter(
+    (e) => e.datos && esEnvioAKambista(e.datos) && recibidoSegunBoleta(e.datos, boleta.datos) !== null,
+  );
+
+  const pendiente = envios.find((e) => e.estado === "pendiente" && !e.datos!.recibido);
+  if (pendiente) {
+    const recibido = recibidoSegunBoleta(pendiente.datos!, boleta.datos)!;
+    const motivo = `Completó el cambio del correo #${pendiente.id}.`;
+    await actualizarEvento(db, boleta.id, "registrado", motivo);
+    const datos = await guardarRecibido(db, pendiente, recibido);
+    const resultado = await procesarEvento(db, { ...pendiente, datos });
+    return { ...resultado, motivo: resultado.motivo ?? motivo };
+  }
+
+  if (envios.length) {
+    const motivo = `El cambio ya estaba registrado (correo #${envios[0].id}).`;
+    await actualizarEvento(db, boleta.id, "descartado", motivo);
+    return { estado: "descartado", motivo };
+  }
+
+  const motivo = "Esperando el correo del BCP de este cambio.";
+  await actualizarEvento(db, boleta.id, "pendiente", motivo);
+  return { estado: "pendiente", motivo };
 }

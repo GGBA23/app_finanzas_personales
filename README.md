@@ -106,8 +106,12 @@ Gmail ──(Apps Script, cada 10 min)──► POST /api/ingesta/correo ──�
   como transferencia; si no, como gasto.
 - **Casas de cambio** (Kambista, Rextie, Tkambio, Instakash): el BCP las avisa como
   transferencia a terceros, pero se guardan como traspaso a tu cuenta en la otra moneda.
-  El correo no trae cuánto llegó: en "Por revisar" escribes el monto recibido y la app
-  calcula el tipo de cambio.
+  El correo del BCP no trae cuánto llegó. En Kambista lo trae la boleta en PDF adjunta al
+  correo "¡Operación finalizada con éxito!": el script la envía, la app la cruza con el
+  envío (misma moneda y monto, hasta 3 días de diferencia) y completa el monto recibido.
+  Si tienes una sola cuenta en la otra moneda, el cambio se registra solo; si tienes
+  varias, eliges la cuenta en "Por revisar" con el monto ya puesto. En las demás casas
+  escribes el monto recibido y la app calcula el tipo de cambio.
 - **Saldo inicial:** es el saldo al crear la cuenta. Un correo con fecha anterior ya está
   incluido en él, así que se descarta en vez de registrarse.
 - **Nunca adivina.** Cuenta sin asociar, categoría sin regla o moneda distinta →
