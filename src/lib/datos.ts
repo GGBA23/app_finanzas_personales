@@ -168,7 +168,7 @@ export async function contarPendientes(): Promise<number> {
     .select("id", { count: "exact", head: true })
     .in("estado", ["pendiente", "error"])
     // Las boletas de Kambista esperan solas al correo del BCP; solo se muestran si fallan.
-    .or("banco.eq.BCP,estado.eq.error");
+    .or("banco.in.(BCP,Yape),estado.eq.error");
   if (error) return 0;
   return count ?? 0;
 }
@@ -180,7 +180,7 @@ export async function obtenerEventosPorRevisar(): Promise<EventoEntrada[]> {
     .select("*")
     .in("estado", ["pendiente", "error"])
     // Las boletas de Kambista esperan solas al correo del BCP; solo se muestran si fallan.
-    .or("banco.eq.BCP,estado.eq.error")
+    .or("banco.in.(BCP,Yape),estado.eq.error")
     .order("recibido_en", { ascending: false, nullsFirst: false })
     .limit(100);
   if (error) return [];

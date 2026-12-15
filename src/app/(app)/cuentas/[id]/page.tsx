@@ -88,7 +88,10 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
               {identificadores.map((i) => (
                 <li key={i.id} className="flex items-center justify-between gap-3 px-4 py-3.5">
                   <div>
-                    <p className="cifra font-medium text-marino">****{i.ultimos_digitos}</p>
+                    <p className="cifra font-medium text-marino">
+                      {i.tipo === "yape" ? "***" : "****"}
+                      {i.ultimos_digitos}
+                    </p>
                     <p className="text-xs text-suave">
                       {ETIQUETA_IDENTIFICADOR[i.tipo]} · {i.banco}
                     </p>

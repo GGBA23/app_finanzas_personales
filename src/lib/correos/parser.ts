@@ -10,9 +10,11 @@ export type MonedaCorreo = "PEN" | "USD" | "EUR";
 export type FormatoCorreo =
   | "consumo_debito"
   | "transferencia_terceros"
-  | "transferencia_propia";
+  | "transferencia_propia"
+  | "yapeo";
 
-export type TipoIdentificador = "cuenta" | "tarjeta_debito" | "tarjeta_credito";
+/** "yape": últimos 3 dígitos del celular con el que se usa Yape. */
+export type TipoIdentificador = "cuenta" | "tarjeta_debito" | "tarjeta_credito" | "yape";
 
 export type ReferenciaCuenta = {
   tipo: TipoIdentificador;
@@ -67,6 +69,8 @@ const ENTIDADES: Record<string, string> = {
   uuml: "ü",
   iquest: "¿",
   iexcl: "¡",
+  deg: "°",
+  ordm: "º",
 };
 
 export function htmlATexto(html: string): string {
@@ -185,11 +189,14 @@ const MESES: Record<string, number> = {
   agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
 };
 
-/** "12 de diciembre de 2026 - 02:33 PM" → "2026-12-12T14:33:00-05:00" (hora de Lima). */
+/**
+ * "12 de diciembre de 2026 - 02:33 PM" → "2026-12-12T14:33:00-05:00" (hora de Lima).
+ * También sin "de" ("15 diciembre 2026 - 10:45 a. m.", correos de Yape).
+ */
 export function leerFecha(valor: string | undefined): string | null {
   if (!valor) return null;
   const m = normalizar(valor).match(
-    /(\d{1,2}) de ([a-z]+) de (\d{4})\D+(\d{1,2}):(\d{2})\s*(a\.?\s?m\.?|p\.?\s?m\.?)?/,
+    /(\d{1,2})\s+(?:de\s+)?([a-z]+)\s+(?:de\s+)?(\d{4})\D+(\d{1,2}):(\d{2})\s*(a\.?\s?m\.?|p\.?\s?m\.?)?/,
   );
   if (!m) return null;
   const mes = MESES[m[2]];

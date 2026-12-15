@@ -8,7 +8,7 @@ import {
 import { money, saldo } from "@/lib/formato";
 import { saldosOcultos } from "@/lib/privacidad";
 import { BotonSaldos } from "@/components/boton-saldos";
-import { ETIQUETA_TIPO_CUENTA, type Cuenta, type Identificador } from "@/lib/tipos";
+import { ETIQUETA_TIPO_CUENTA, textoNumero, type Cuenta, type Identificador } from "@/lib/tipos";
 import { EstadoVacio } from "@/components/estado-vacio";
 import { IconoMas } from "@/components/iconos";
 import { TarjetaBanco, esCuentaBcp } from "@/components/tarjeta-banco";
@@ -187,7 +187,7 @@ function TarjetaCuenta({
 
   const pie =
     numeros.length > 0
-      ? numeros.map((n) => `•••• ${n.ultimos_digitos}`).join("  ")
+      ? numeros.map(textoNumero).join("  ")
       : esTarjeta && (cuenta.fecha_corte || cuenta.fecha_pago)
         ? [
             cuenta.fecha_corte && `Corte el ${cuenta.fecha_corte}`,

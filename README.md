@@ -112,6 +112,11 @@ Gmail ──(Apps Script, cada 10 min)──► POST /api/ingesta/correo ──�
   Si tienes una sola cuenta en la otra moneda, el cambio se registra solo; si tienes
   varias, eliges la cuenta en "Por revisar" con el monto ya puesto. En las demás casas
   escribes el monto recibido y la app calcula el tipo de cambio.
+- **Yape:** el correo "¡Acabas de yapear exitosamente!" se registra como gasto
+  ("Yape a …"). No dice de qué cuenta salió el dinero, solo los últimos 3 dígitos de tu
+  celular: asócialos como "Celular de Yape" a la cuenta BCP afiliada (requiere
+  `sql/06-yape.sql`). Hoy el BCP no avisa los yapeos; si empieza a hacerlo, revisar
+  que ese correo no registre el mismo gasto otra vez.
 - **Saldo inicial:** es el saldo al crear la cuenta. Un correo con fecha anterior ya está
   incluido en él, así que se descarta en vez de registrarse.
 - **Nunca adivina.** Cuenta sin asociar, categoría sin regla o moneda distinta →

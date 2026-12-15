@@ -128,11 +128,15 @@ export async function confirmarEvento(
       descripcion:
         evento.datos.formato === "consumo_debito"
           ? evento.datos.contraparte
-          : cruzaMonedas && evento.datos.contraparte
-            ? `Cambio de moneda en ${evento.datos.contraparte}`
-            : tipo === "gasto" && evento.datos.contraparte
-              ? `Transferencia a ${evento.datos.contraparte}`
-              : null,
+          : evento.datos.formato === "yapeo"
+            ? evento.datos.contraparte
+              ? `Yape a ${evento.datos.contraparte}`
+              : "Yapeo"
+            : cruzaMonedas && evento.datos.contraparte
+              ? `Cambio de moneda en ${evento.datos.contraparte}`
+              : tipo === "gasto" && evento.datos.contraparte
+                ? `Transferencia a ${evento.datos.contraparte}`
+                : null,
     },
     ctx,
     tipoCambio,

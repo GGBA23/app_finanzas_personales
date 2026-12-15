@@ -64,9 +64,11 @@ const ETIQUETA_REF: Record<ReferenciaCuenta["tipo"], string> = {
   cuenta: "La cuenta",
   tarjeta_debito: "La tarjeta de débito",
   tarjeta_credito: "La tarjeta de crédito",
+  yape: "Tu Yape (celular",
 };
 
 export function describirReferencia(ref: ReferenciaCuenta) {
+  if (ref.tipo === "yape") return `${ETIQUETA_REF.yape} ***${ref.digitos})`;
   const nombre = ref.nombre ? ` (${ref.nombre})` : "";
   return `${ETIQUETA_REF[ref.tipo]} ****${ref.digitos}${nombre}`;
 }
@@ -100,7 +102,11 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
 
   const origen = buscarCuenta(datos.origen, ctx);
   if (!origen) {
-    faltantes.push(`${describirReferencia(datos.origen)} no está asociada a ninguna cuenta.`);
+    faltantes.push(
+      datos.origen.tipo === "yape"
+        ? `${describirReferencia(datos.origen)} no está asociado a ninguna cuenta: elige la cuenta afiliada a Yape.`
+        : `${describirReferencia(datos.origen)} no está asociada a ninguna cuenta.`,
+    );
   }
 
   // Una transferencia "a terceros" hacia una cuenta tuya es, para la app,
@@ -163,11 +169,15 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
   const descripcion =
     datos.formato === "consumo_debito"
       ? datos.contraparte
-      : casa
-        ? `Cambio de moneda en ${casa}`
-        : tipo === "gasto" && datos.contraparte
-          ? `Transferencia a ${datos.contraparte}`
-          : null;
+      : datos.formato === "yapeo"
+        ? datos.contraparte
+          ? `Yape a ${datos.contraparte}`
+          : "Yapeo"
+        : casa
+          ? `Cambio de moneda en ${casa}`
+          : tipo === "gasto" && datos.contraparte
+            ? `Transferencia a ${datos.contraparte}`
+            : null;
 
   return {
     tipo,
@@ -266,6 +276,9 @@ export async function registrar(
   return { estado: "registrado", motivo: null, transaccionId: data.id };
 }
 
+/** Remitentes cuyos correos son movimientos (no boletas que esperan a otro correo). */
+export const BANCOS_MOVIMIENTOS = ["BCP", "Yape"];
+
 /** Intenta registrar un evento con lo que la app ya sabe. */
 export async function procesarEvento(
   db: SupabaseClient,
@@ -308,7 +321,7 @@ export async function procesarPendientes(db: SupabaseClient) {
     .from("eventos_entrada")
     .select("*")
     .eq("estado", "pendiente")
-    .eq("banco", "BCP")
+    .in("banco", BANCOS_MOVIMIENTOS)
     .not("datos", "is", null)
     .order("recibido_en");
   const eventos = (data ?? []) as EventoEntrada[];

@@ -85,19 +85,31 @@ export type CreditoDisponible = {
   credito_disponible: number;
 };
 
-export type TipoIdentificador = "cuenta" | "tarjeta_debito" | "tarjeta_credito";
+/** "yape": últimos 3 dígitos del celular con el que se yapea desde esta cuenta (migración 06). */
+export type TipoIdentificador = "cuenta" | "tarjeta_debito" | "tarjeta_credito" | "yape";
 
 export const ETIQUETA_IDENTIFICADOR: Record<TipoIdentificador, string> = {
   cuenta: "Número de cuenta",
   tarjeta_debito: "Tarjeta de débito",
   tarjeta_credito: "Tarjeta de crédito",
+  yape: "Celular de Yape",
 };
+
+/** Cuántos dígitos se guardan: los correos de Yape solo muestran 3 del celular. */
+export function digitosDe(tipo: TipoIdentificador) {
+  return tipo === "yape" ? 3 : 4;
+}
+
+/** Cómo se muestra un número asociado en la tarjeta de la cuenta. */
+export function textoNumero(n: { tipo: TipoIdentificador; ultimos_digitos: string }) {
+  return n.tipo === "yape" ? `Yape •••${n.ultimos_digitos}` : `•••• ${n.ultimos_digitos}`;
+}
 
 /** Qué números tiene sentido asociar a cada tipo de cuenta. */
 export function identificadoresPermitidos(tipo: TipoCuenta): TipoIdentificador[] {
   if (tipo === "tarjeta_credito") return ["tarjeta_credito"];
   if (tipo === "efectivo") return [];
-  return ["cuenta", "tarjeta_debito"];
+  return ["cuenta", "tarjeta_debito", "yape"];
 }
 
 /** Red de pago de una tarjeta (columna `red`, migración 04). */

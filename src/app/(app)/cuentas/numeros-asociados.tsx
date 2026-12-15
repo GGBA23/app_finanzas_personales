@@ -3,6 +3,7 @@
 import { useState } from "react";
 import {
   ETIQUETA_IDENTIFICADOR,
+  digitosDe,
   esTarjeta,
   identificadoresPermitidos,
   type Banco,
@@ -17,6 +18,7 @@ const AYUDA: Record<TipoIdentificador, string> = {
   cuenta: "Los últimos 4 dígitos del número de cuenta (aparece como **** 7310 en los correos).",
   tarjeta_debito: "Los últimos 4 dígitos impresos en la tarjeta de débito que descuenta de esta cuenta.",
   tarjeta_credito: "Los últimos 4 dígitos de la tarjeta (y de las adicionales, si tienes).",
+  yape: "Si yapeas desde esta cuenta: los últimos 3 dígitos de tu celular (en los correos de Yape sale como XXXXXXXXX123).",
 };
 
 /**
@@ -24,7 +26,10 @@ const AYUDA: Record<TipoIdentificador, string> = {
  * Se monta con key={tipoCuenta + banco}: al cambiar el tipo o el banco, vuelve a empezar.
  */
 export function filasIniciales(tipoCuenta: TipoCuenta): Fila[] {
-  return identificadoresPermitidos(tipoCuenta).map((tipo, i) => ({
+  // Yape no sale de entrada (pocas cuentas lo usan): se agrega con "Agregar otro número".
+  return identificadoresPermitidos(tipoCuenta)
+    .filter((tipo) => tipo !== "yape")
+    .map((tipo, i) => ({
     clave: i,
     tipo,
     digitos: "",
@@ -73,9 +78,10 @@ export function NumerosAsociados({
               <select
                 name="ident_tipo"
                 value={f.tipo}
-                onChange={(e) =>
-                  actualizar(f.clave, { tipo: e.target.value as TipoIdentificador })
-                }
+                onChange={(e) => {
+                  const tipo = e.target.value as TipoIdentificador;
+                  actualizar(f.clave, { tipo, digitos: f.digitos.slice(0, digitosDe(tipo)) });
+                }}
                 className="campo flex-1"
                 aria-label="Tipo de número"
               >
@@ -103,14 +109,14 @@ export function NumerosAsociados({
                 value={f.digitos}
                 onChange={(e) =>
                   actualizar(f.clave, {
-                    digitos: e.target.value.replace(/\D/g, "").slice(0, 4),
+                    digitos: e.target.value.replace(/\D/g, "").slice(0, digitosDe(f.tipo)),
                   })
                 }
                 inputMode="numeric"
-                pattern="\d{4}"
-                maxLength={4}
-                placeholder="1234"
-                aria-label={`Últimos 4 dígitos de ${ETIQUETA_IDENTIFICADOR[f.tipo].toLowerCase()}`}
+                pattern={`\\d{${digitosDe(f.tipo)}}`}
+                maxLength={digitosDe(f.tipo)}
+                placeholder={"1234".slice(0, digitosDe(f.tipo))}
+                aria-label={`Últimos ${digitosDe(f.tipo)} dígitos de ${ETIQUETA_IDENTIFICADOR[f.tipo].toLowerCase()}`}
                 className="campo cifra pl-12"
               />
             </div>

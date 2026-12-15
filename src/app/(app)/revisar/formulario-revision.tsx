@@ -14,6 +14,7 @@ const ETIQUETA_FORMATO: Record<DatosCorreo["formato"], string> = {
   consumo_debito: "Consumo con tarjeta de débito",
   transferencia_terceros: "Transferencia a terceros",
   transferencia_propia: "Transferencia entre mis cuentas",
+  yapeo: "Yapeo",
 };
 
 export type PropuestaCliente = {
@@ -50,7 +51,7 @@ export function FormularioRevision({
   const [recibido, setRecibido] = useState(datos.recibido ? String(datos.recibido) : "");
 
   const activas = cuentas.filter((c) => c.activa);
-  // Los 3 formatos actuales salen de una cuenta bancaria (no efectivo ni tarjeta de crédito).
+  // Todos los formatos salen de una cuenta bancaria (no efectivo ni tarjeta de crédito).
   const origenes = activas.filter((c) => c.tipo === "debito" || c.tipo === "ahorro");
   const origen = activas.find((c) => c.id === cuentaId);
   const destino = activas.find((c) => c.id === destinoId);
