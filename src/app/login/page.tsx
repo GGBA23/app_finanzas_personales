@@ -1,5 +1,6 @@
 import { FormularioLogin } from "./formulario-login";
 import { Logo } from "@/components/logo";
+import { MENSAJES_CIERRE, esMotivoCierre } from "@/lib/sesion-limite";
 
 export default async function PaginaLogin({ searchParams }: PageProps<"/login">) {
   const params = await searchParams;
@@ -7,6 +8,7 @@ export default async function PaginaLogin({ searchParams }: PageProps<"/login">)
     typeof params.redirect === "string" && params.redirect.startsWith("/")
       ? params.redirect
       : "/";
+  const aviso = esMotivoCierre(params.motivo) ? MENSAJES_CIERRE[params.motivo] : null;
 
   return (
     <main className="flex min-h-dvh items-center justify-center px-5 py-12">
@@ -24,6 +26,11 @@ export default async function PaginaLogin({ searchParams }: PageProps<"/login">)
         </div>
 
         <div className="panel p-6">
+          {aviso && (
+            <p role="status" className="mb-4 rounded-xl bg-turquesa/10 px-3 py-2 text-sm text-marino">
+              {aviso}
+            </p>
+          )}
           <FormularioLogin redirectTo={redirectTo} />
         </div>
       </div>
