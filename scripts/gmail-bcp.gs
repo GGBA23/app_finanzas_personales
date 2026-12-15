@@ -1,5 +1,6 @@
 /**
- * Envía los correos de notificación del BCP (y las boletas de Kambista) a la app de finanzas.
+ * Envía los correos de notificación del BCP, los avisos de yapeo y las boletas de Kambista
+ * a la app de finanzas.
  * Corre en Google Apps Script, dentro de tu propia cuenta de Gmail:
  * los correos no pasan por ningún servicio de terceros.
  *
@@ -22,6 +23,8 @@
 const REMITENTE = 'notificaciones@notificacionesbcp.com.pe';
 // Kambista no detalla el cambio en el correo: lo trae la boleta en PDF adjunta.
 const REMITENTE_KAMBISTA = 'contacto@kambista.com';
+// Yape avisa cada yapeo enviado; el asunto filtra sus promociones.
+const REMITENTE_YAPE = 'notificaciones@yape.pe';
 const MAX_ADJUNTO_BYTES = 2 * 1024 * 1024;
 const DIAS_INICIALES = 7;           // primera corrida: cuántos días hacia atrás
 const SOLAPE_SEGUNDOS = 60 * 60;    // margen por correos que llegan con retraso
@@ -39,14 +42,19 @@ function procesarCorreos() {
 
   // Los correos del BCP con el mismo asunto se agrupan en un mismo hilo:
   // por eso se filtra por fecha de cada mensaje, no por etiquetas del hilo.
-  const consulta = '(from:' + REMITENTE + ' OR (from:' + REMITENTE_KAMBISTA + ' has:attachment)) after:' + desde;
+  const consulta = '(from:' + REMITENTE +
+    ' OR (from:' + REMITENTE_KAMBISTA + ' has:attachment)' +
+    ' OR (from:' + REMITENTE_YAPE + ' subject:yapeo)) after:' + desde;
   const hilos = GmailApp.search(consulta, 0, MAX_POR_CORRIDA);
   const mensajes = [];
   hilos.forEach(function (hilo) {
     hilo.getMessages().forEach(function (m) {
       const fecha = Math.floor(m.getDate().getTime() / 1000);
       const de = m.getFrom();
-      if (fecha >= desde && (de.indexOf(REMITENTE) !== -1 || de.indexOf(REMITENTE_KAMBISTA) !== -1)) {
+      const conocido = [REMITENTE, REMITENTE_KAMBISTA, REMITENTE_YAPE].some(function (r) {
+        return de.indexOf(r) !== -1;
+      });
+      if (fecha >= desde && conocido) {
         mensajes.push(m);
       }
     });

@@ -1,5 +1,5 @@
 import { money } from "@/lib/formato";
-import { ETIQUETA_TIPO_CUENTA, type Cuenta, type Identificador } from "@/lib/tipos";
+import { ETIQUETA_TIPO_CUENTA, textoNumero, type Cuenta, type Identificador } from "@/lib/tipos";
 import { TarjetaBanco, esCuentaBcp } from "./tarjeta-banco";
 
 /** Colores de la tarjeta genérica, como en la lista de cuentas. */
@@ -42,7 +42,7 @@ export function VistaPreviaCuenta({
   // Solo los números ya escritos (los vacíos llegan como "••••").
   const digitos = numeros
     .filter((n) => /\d/.test(n.ultimos_digitos))
-    .map((n) => `•••• ${n.ultimos_digitos}`)
+    .map(textoNumero)
     .join("  ");
 
   return (

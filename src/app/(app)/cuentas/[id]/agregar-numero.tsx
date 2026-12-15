@@ -2,7 +2,13 @@
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import { agregarIdentificador, type EstadoCuenta } from "../acciones";
-import { ETIQUETA_IDENTIFICADOR, esTarjeta, type Banco, type TipoIdentificador } from "@/lib/tipos";
+import {
+  ETIQUETA_IDENTIFICADOR,
+  digitosDe,
+  esTarjeta,
+  type Banco,
+  type TipoIdentificador,
+} from "@/lib/tipos";
 import { SelectorTarjeta } from "../selector-tarjeta";
 
 const inicial: EstadoCuenta = { error: null };
@@ -50,10 +56,10 @@ export function AgregarNumero({
             name="ultimos_digitos"
             required
             inputMode="numeric"
-            pattern="\d{4}"
-            maxLength={4}
-            placeholder="1234"
-            aria-label="Últimos 4 dígitos"
+            pattern={`\\d{${digitosDe(tipo)}}`}
+            maxLength={digitosDe(tipo)}
+            placeholder={"1234".slice(0, digitosDe(tipo))}
+            aria-label={`Últimos ${digitosDe(tipo)} dígitos`}
             className="campo cifra pl-12"
           />
         </div>

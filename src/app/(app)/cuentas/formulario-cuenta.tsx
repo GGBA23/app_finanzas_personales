@@ -7,6 +7,7 @@ import {
   BANCOS,
   MONEDAS,
   TIPOS_CUENTA,
+  digitosDe,
   leerTarjeta,
   type Banco,
   type Cuenta,
@@ -62,7 +63,7 @@ export function FormularioCuenta() {
     id: f.clave,
     cuenta_id: 0,
     tipo: f.tipo,
-    ultimos_digitos: f.digitos.padEnd(4, "•"),
+    ultimos_digitos: f.digitos.padEnd(digitosDe(f.tipo), "•"),
     banco: bancoCuenta ?? "",
     ...leerTarjeta(f.red, f.tipo, bancoCuenta),
   }));

@@ -7,6 +7,7 @@ import { createClient } from "@/lib/supabase/server";
 import { procesarPendientes } from "@/lib/correos/procesar";
 import {
   ETIQUETA_IDENTIFICADOR,
+  digitosDe,
   MONEDAS,
   identificadoresPermitidos,
   BANCOS,
@@ -79,8 +80,10 @@ async function validarIdentificadores(
     if (!permitidos.includes(i.tipo)) {
       return `Una cuenta de este tipo no lleva "${ETIQUETA_IDENTIFICADOR[i.tipo]}".`;
     }
-    if (!/^\d{4}$/.test(i.ultimos_digitos)) {
-      return "Cada número asociado debe tener exactamente 4 dígitos.";
+    if (!new RegExp(`^\\d{${digitosDe(i.tipo)}}$`).test(i.ultimos_digitos)) {
+      return i.tipo === "yape"
+        ? "Para Yape van los últimos 3 dígitos de tu celular."
+        : "Cada número asociado debe tener exactamente 4 dígitos.";
     }
     const clave = `${i.tipo}:${i.ultimos_digitos}`;
     if (vistos.has(clave)) return `Repetiste ****${i.ultimos_digitos}.`;

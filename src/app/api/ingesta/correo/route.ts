@@ -3,10 +3,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { htmlATexto, leerCorreoBCP } from "@/lib/correos/parser";
 import { BANCO_BOLETAS, procesarBoleta, procesarEvento } from "@/lib/correos/procesar";
 import { leerBoletaKambista } from "@/lib/correos/boleta-cambio";
+import { leerCorreoYape } from "@/lib/correos/yape";
 import type { EventoEntrada } from "@/lib/tipos";
 
 /**
- * Recibe un correo del BCP enviado por el script de Gmail (scripts/gmail-bcp.gs).
+ * Recibe un correo del BCP, de Yape o de Kambista, enviado por el script de Gmail (scripts/gmail-bcp.gs).
  * Protegido con INGESTA_TOKEN; escribe con la secret key porque no hay sesión.
  *
  * Cuerpo: { mensaje_id, asunto, remitente, recibido_en, html?, texto?, adjuntos? }
@@ -15,6 +16,7 @@ import type { EventoEntrada } from "@/lib/tipos";
 
 const REMITENTE_BCP = /@notificacionesbcp\.com\.pe>?\s*$/i;
 const REMITENTE_KAMBISTA = /@kambista\.com>?\s*$/i;
+const REMITENTE_YAPE = /@yape\.pe>?\s*$/i;
 const MAX_PDF_BYTES = 2 * 1024 * 1024;
 
 function tokenValido(request: Request) {
@@ -47,13 +49,18 @@ export async function POST(request: Request) {
 
   if (!mensajeId) return respuesta(400, { error: "Falta mensaje_id" });
   if (REMITENTE_KAMBISTA.test(remitente)) return recibirBoleta(body, mensajeId);
-  if (!REMITENTE_BCP.test(remitente)) {
-    return respuesta(422, { error: "El remitente no es el BCP ni Kambista" });
+  const esYape = REMITENTE_YAPE.test(remitente);
+  if (!esYape && !REMITENTE_BCP.test(remitente)) {
+    return respuesta(422, { error: "El remitente no es el BCP, Yape ni Kambista" });
   }
   if (!html && !textoPlano) return respuesta(400, { error: "Falta el cuerpo del correo" });
 
   const texto = (html ? htmlATexto(html) : textoPlano.replace(/\s+/g, " ").trim()).slice(0, 20000);
-  const lectura = leerCorreoBCP(texto);
+  const lectura = esYape ? leerCorreoYape(texto) : leerCorreoBCP(texto);
+  // Yape también manda promociones: si no parece un aviso de yapeo, se ignora sin guardarlo.
+  if (esYape && !lectura.ok && !/monto de yapeo/i.test(texto)) {
+    return respuesta(422, { error: lectura.motivo });
+  }
   const recibidoEn =
     typeof body.recibido_en === "string" && !Number.isNaN(Date.parse(body.recibido_en))
       ? body.recibido_en
@@ -68,6 +75,7 @@ export async function POST(request: Request) {
   const { data, error } = await db
     .from("eventos_entrada")
     .insert({
+      banco: esYape ? "Yape" : "BCP",
       mensaje_id: mensajeId,
       asunto: typeof body.asunto === "string" ? body.asunto.slice(0, 300) : null,
       recibido_en: recibidoEn,
