@@ -5,6 +5,7 @@ import { cerrarSesion } from "@/app/login/acciones";
 import { NavInferior, NavLateral } from "@/components/navegacion";
 import { IconoMas, IconoSalir } from "@/components/iconos";
 import { Logo } from "@/components/logo";
+import { VigilanteSesion } from "@/components/vigilante-sesion";
 
 export default async function LayoutApp({ children }: LayoutProps<"/">) {
   const supabase = await createClient();
@@ -17,6 +18,7 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
 
   return (
     <div className="md:flex md:min-h-dvh">
+      <VigilanteSesion />
       {/* Sidebar — solo desktop */}
       <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col px-4 py-6 md:flex">
         <Link href="/" className="mb-8 flex items-center gap-3 px-2">
