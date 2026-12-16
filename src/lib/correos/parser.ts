@@ -9,6 +9,7 @@ export type MonedaCorreo = "PEN" | "USD" | "EUR";
 
 export type FormatoCorreo =
   | "consumo_debito"
+  | "consumo_credito"
   | "transferencia_terceros"
   | "transferencia_propia"
   | "yapeo";
@@ -254,11 +255,13 @@ export function leerCorreoBCP(texto: string): ResultadoLectura {
   const formato: FormatoCorreo | null =
     op.includes("consumo") && op.includes("debito")
       ? "consumo_debito"
-      : op.includes("entre mis cuentas")
-        ? "transferencia_propia"
-        : op.includes("terceros")
-          ? "transferencia_terceros"
-          : null;
+      : op.includes("consumo") && op.includes("credito")
+        ? "consumo_credito"
+        : op.includes("entre mis cuentas")
+          ? "transferencia_propia"
+          : op.includes("terceros")
+            ? "transferencia_terceros"
+            : null;
 
   if (!formato) {
     return { ok: false, motivo: `Formato no reconocido todavía: "${operacion}".` };
@@ -278,8 +281,11 @@ export function leerCorreoBCP(texto: string): ResultadoLectura {
   const numeroOperacion = leerNumeroOperacion(campos.get("numero de operacion"));
   const base = { operacion, ...importe, fecha, numeroOperacion };
 
-  if (formato === "consumo_debito") {
-    const tarjeta = campos.get("numero de tarjeta de debito");
+  if (formato === "consumo_debito" || formato === "consumo_credito") {
+    const tipo = formato === "consumo_debito" ? "tarjeta_debito" : "tarjeta_credito";
+    const tarjeta = campos.get(
+      tipo === "tarjeta_debito" ? "numero de tarjeta de debito" : "numero de tarjeta de credito",
+    );
     const digitos = tarjeta?.match(/(\d{4})\b/)?.[1];
     if (!digitos) return { ok: false, motivo: "No se pudo leer el número de tarjeta." };
     return {
@@ -287,7 +293,7 @@ export function leerCorreoBCP(texto: string): ResultadoLectura {
       datos: {
         formato,
         ...base,
-        origen: { tipo: "tarjeta_debito", digitos, nombre: null, moneda: null },
+        origen: { tipo, digitos, nombre: null, moneda: null },
         destino: null,
         contraparte: campos.get("empresa") ?? campos.get("comercio") ?? null,
       },

@@ -1,9 +1,9 @@
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { htmlATexto, leerCorreoBCP } from "@/lib/correos/parser";
+import { htmlATexto } from "@/lib/correos/parser";
+import { leerCorreo } from "@/lib/correos/leer";
 import { BANCO_BOLETAS, procesarBoleta, procesarEvento } from "@/lib/correos/procesar";
 import { leerBoletaKambista } from "@/lib/correos/boleta-cambio";
-import { leerCorreoYape } from "@/lib/correos/yape";
 import type { EventoEntrada } from "@/lib/tipos";
 
 /**
@@ -56,7 +56,7 @@ export async function POST(request: Request) {
   if (!html && !textoPlano) return respuesta(400, { error: "Falta el cuerpo del correo" });
 
   const texto = (html ? htmlATexto(html) : textoPlano.replace(/\s+/g, " ").trim()).slice(0, 20000);
-  const lectura = esYape ? leerCorreoYape(texto) : leerCorreoBCP(texto);
+  const lectura = leerCorreo(esYape ? "Yape" : "BCP", texto);
   // Yape también manda promociones: si no parece un aviso de yapeo, se ignora sin guardarlo.
   if (esYape && !lectura.ok && !/monto de yapeo/i.test(texto)) {
     return respuesta(422, { error: lectura.motivo });
