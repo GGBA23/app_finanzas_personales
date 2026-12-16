@@ -9,7 +9,7 @@ import { cargarContexto, describirReferencia, proponer } from "@/lib/correos/pro
 import { fechaLarga } from "@/lib/formato";
 import { EstadoVacio } from "@/components/estado-vacio";
 import { FormularioRevision } from "./formulario-revision";
-import { descartarEvento, eliminarRegla } from "./acciones";
+import { descartarEvento, eliminarRegla, releerEvento } from "./acciones";
 
 export const dynamic = "force-dynamic";
 
@@ -97,12 +97,22 @@ export default async function PaginaRevisar() {
                     {e.recibido_en ? fechaLarga(e.recibido_en) : ""} · {e.motivo}
                   </p>
                 </div>
-                <form action={descartarEvento}>
-                  <input type="hidden" name="evento_id" value={e.id} />
-                  <button type="submit" className="btn-fantasma text-xs">
-                    Descartar
-                  </button>
-                </form>
+                <div className="flex shrink-0 gap-1">
+                  {e.texto && (
+                    <form action={releerEvento}>
+                      <input type="hidden" name="evento_id" value={e.id} />
+                      <button type="submit" className="btn-fantasma text-xs">
+                        Volver a leer
+                      </button>
+                    </form>
+                  )}
+                  <form action={descartarEvento}>
+                    <input type="hidden" name="evento_id" value={e.id} />
+                    <button type="submit" className="btn-fantasma text-xs">
+                      Descartar
+                    </button>
+                  </form>
+                </div>
               </li>
             ))}
           </ul>

@@ -12,6 +12,7 @@ const INICIAL: EstadoRevision = { ok: false, error: null, mensaje: null };
 
 const ETIQUETA_FORMATO: Record<DatosCorreo["formato"], string> = {
   consumo_debito: "Consumo con tarjeta de débito",
+  consumo_credito: "Consumo con tarjeta de crédito",
   transferencia_terceros: "Transferencia a terceros",
   transferencia_propia: "Transferencia entre mis cuentas",
   yapeo: "Yapeo",
@@ -51,8 +52,12 @@ export function FormularioRevision({
   const [recibido, setRecibido] = useState(datos.recibido ? String(datos.recibido) : "");
 
   const activas = cuentas.filter((c) => c.activa);
-  // Todos los formatos salen de una cuenta bancaria (no efectivo ni tarjeta de crédito).
-  const origenes = activas.filter((c) => c.tipo === "debito" || c.tipo === "ahorro");
+  // Un consumo con tarjeta de crédito sale de la tarjeta; el resto, de una cuenta bancaria.
+  const origenes = activas.filter((c) =>
+    datos.formato === "consumo_credito"
+      ? c.tipo === "tarjeta_credito"
+      : c.tipo === "debito" || c.tipo === "ahorro",
+  );
   const origen = activas.find((c) => c.id === cuentaId);
   const destino = activas.find((c) => c.id === destinoId);
   const cruzaMonedas = tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda;

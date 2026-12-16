@@ -138,6 +138,34 @@ Número de operación
   assert.equal(r.datos.contraparte, "OXXO VELASQUEZ");
 });
 
+test("consumo con tarjeta de crédito", () => {
+  const r = leerCorreoBCP(
+    htmlATexto(
+      correo(
+        "Realizaste un consumo de <b>S/ 32.90</b> con tu <b>Tarjeta de Cr&eacute;dito BCP</b> en <b>EBN*SPOTIFY</b>.",
+        [
+          ["Monto", ""],
+          ["Total del consumo", "S/ 32.90"],
+          ["Datos de la operaci&oacute;n", ""],
+          ["Operaci&oacute;n realizada", "Consumo Tarjeta de Cr&eacute;dito"],
+          ["Fecha y hora", "16 de diciembre de 2026 - 10:26 AM"],
+          ["N&uacute;mero de Tarjeta de Cr&eacute;dito", "************1234"],
+          ["Empresa", "EBN*SPOTIFY"],
+          ["N&uacute;mero de operaci&oacute;n", "0000123456"],
+        ],
+      ),
+    ),
+  );
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.equal(r.datos.formato, "consumo_credito");
+  assert.equal(r.datos.monto, 32.9);
+  assert.equal(r.datos.moneda, "PEN");
+  assert.equal(r.datos.fecha, "2026-12-16T10:26:00-05:00");
+  assert.deepEqual(r.datos.origen, { tipo: "tarjeta_credito", digitos: "1234", nombre: null, moneda: null });
+  assert.equal(r.datos.contraparte, "EBN*SPOTIFY");
+  assert.equal(r.datos.numeroOperacion, "0000123456");
+});
+
 test("formato desconocido no inventa datos", () => {
   const r = leerCorreoBCP(
     htmlATexto(

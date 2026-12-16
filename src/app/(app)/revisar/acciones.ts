@@ -6,11 +6,14 @@ import { createClient } from "@/lib/supabase/server";
 import {
   cargarContexto,
   describirReferencia,
+  BANCOS_MOVIMIENTOS,
+  procesarEvento,
   procesarPendientes,
   registrar,
 } from "@/lib/correos/procesar";
 import type { ReferenciaCuenta } from "@/lib/correos/parser";
 import { casaDeCambio } from "@/lib/correos/casas-cambio";
+import { leerCorreo } from "@/lib/correos/leer";
 import {
   identificadoresPermitidos,
   type EventoEntrada,
@@ -126,7 +129,7 @@ export async function confirmarEvento(
       monto: evento.datos.monto,
       fecha: evento.datos.fecha,
       descripcion:
-        evento.datos.formato === "consumo_debito"
+        evento.datos.formato === "consumo_debito" || evento.datos.formato === "consumo_credito"
           ? evento.datos.contraparte
           : evento.datos.formato === "yapeo"
             ? evento.datos.contraparte
@@ -169,6 +172,55 @@ export async function descartarEvento(formData: FormData) {
     .from("eventos_entrada")
     .update({ estado: "descartado", actualizado_en: new Date().toISOString() })
     .eq("id", id);
+  revalidar();
+}
+
+/**
+ * Vuelve a leer un correo que no se pudo leer (por ejemplo, un formato que la
+ * app aprendió después) y, si ahora se entiende, intenta registrarlo.
+ */
+export async function releerEvento(formData: FormData) {
+  const id = numero(formData.get("evento_id"));
+  if (!id) return;
+  const db = await createClient();
+  const { data } = await db.from("eventos_entrada").select("*").eq("id", id).single();
+  const evento = data as EventoEntrada | null;
+  if (!evento?.texto || evento.estado !== "error" || !BANCOS_MOVIMIENTOS.includes(evento.banco)) return;
+
+  const lectura = leerCorreo(evento.banco, evento.texto);
+  const ahora = new Date().toISOString();
+  if (!lectura.ok) {
+    await db
+      .from("eventos_entrada")
+      .update({ motivo: lectura.motivo, actualizado_en: ahora })
+      .eq("id", id);
+    return revalidar();
+  }
+
+  const { data: leido, error } = await db
+    .from("eventos_entrada")
+    .update({
+      formato: lectura.datos.formato,
+      numero_operacion: lectura.datos.numeroOperacion,
+      datos: lectura.datos,
+      estado: "pendiente",
+      motivo: null,
+      actualizado_en: ahora,
+    })
+    .eq("id", id)
+    .select("*")
+    .single();
+  if (error) {
+    // 23505: esa operación ya llegó en otro correo.
+    const motivo =
+      error.code === "23505" ? "Esta operación ya se recibió en otro correo." : error.message;
+    await db
+      .from("eventos_entrada")
+      .update({ estado: "descartado", motivo, actualizado_en: ahora })
+      .eq("id", id);
+    return revalidar();
+  }
+  await procesarEvento(db, leido as EventoEntrada);
   revalidar();
 }
 

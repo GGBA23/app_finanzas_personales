@@ -167,7 +167,7 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
   }
 
   const descripcion =
-    datos.formato === "consumo_debito"
+    datos.formato === "consumo_debito" || datos.formato === "consumo_credito"
       ? datos.contraparte
       : datos.formato === "yapeo"
         ? datos.contraparte
