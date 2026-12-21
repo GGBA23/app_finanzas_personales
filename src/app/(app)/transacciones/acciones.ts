@@ -5,6 +5,7 @@ import { createClient } from "@/lib/supabase/server";
 import { obtenerCreditoDeCuenta, obtenerCuentas } from "@/lib/datos";
 import { advertenciaCredito, validarTransaccion } from "@/lib/validaciones";
 import type { TipoTransaccion } from "@/lib/tipos";
+import { instanteLima } from "@/lib/formato";
 
 export type EstadoTransaccion = {
   ok: boolean;
@@ -100,7 +101,8 @@ export async function crearTransaccion(
     // Regla 5: la transacción se registra en la moneda de la cuenta de origen.
     moneda: origen.moneda,
     tipo_cambio: tipoCambio,
-    fecha: new Date(fechaLocal).toISOString(),
+    // El servidor corre en UTC: la hora escrita es de Lima.
+    fecha: instanteLima(fechaLocal).toISOString(),
     descripcion,
     origen_registro: "manual",
   });

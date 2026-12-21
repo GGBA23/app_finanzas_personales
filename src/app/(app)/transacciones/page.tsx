@@ -5,6 +5,7 @@ import {
   obtenerTransacciones,
 } from "@/lib/datos";
 import { FilaTransaccion } from "@/components/fila-transaccion";
+import { limiteDelDia } from "@/lib/formato";
 import { EstadoVacio } from "@/components/estado-vacio";
 import { IconoMas } from "@/components/iconos";
 import { Filtros } from "./filtros";
@@ -41,9 +42,9 @@ export default async function PaginaTransacciones({
       cuentaId: comoNumero(params.cuenta),
       categoriaId: comoNumero(params.categoria),
       tipo: comoTexto(params.tipo),
-      // El input es una fecha suelta; se cubre el día completo en hora local.
-      desde: desde ? new Date(`${desde}T00:00:00`).toISOString() : undefined,
-      hasta: hasta ? new Date(`${hasta}T23:59:59.999`).toISOString() : undefined,
+      // El input es una fecha suelta; se cubre el día completo en hora de Lima.
+      desde: desde ? limiteDelDia(desde, "inicio").toISOString() : undefined,
+      hasta: hasta ? limiteDelDia(hasta, "fin").toISOString() : undefined,
       pagina,
       porPagina: POR_PAGINA,
     }),
