@@ -239,3 +239,37 @@ test("los avisos de contacto favorito no tienen monto ni son movimientos", () =>
   assert.equal(esAvisoSinMovimiento(favorito), true);
   assert.equal(esAvisoSinMovimiento("Operación realizada Consumo Tarjeta de Débito"), false);
 });
+
+/** Texto del correo "Constancia de pago de servicio" (datos del cliente inventados). */
+const PAGO_SERVICIO =
+  "Hola CLIENTE EJEMPLO, ¡Tu operación se realizó con éxito! Operación realizada: Pago de servicios " +
+  "Número de operación: 04350000 Fecha y hora: Lunes, 07 Diciembre 2026 - 03:57 P. M. " +
+  "Empresa: LUZ DEL SUR SAA Servicio: LUZ DEL SUR Titular del servicio: PEREZ ROJAS ANA " +
+  "Código de usuario: 123456 Cuenta de origen: Tarjeta de crédito **** 1234 CLIENTE EJEMPLO " +
+  "Monto total: S/ 445.10 Nº 1 Doc. pago: 000000000000000000000001234567 Vencimiento: 12/12/2026 " +
+  "Importe: S/ 445.10 Cargo fijo: S/ 0.00 Mora: S/ 0.00 Si deseas verificar la operación, puedes " +
+  "hacerlo en nuestra Banca por Internet.";
+
+test("pago de servicio con tarjeta de crédito", () => {
+  const r = leerCorreoBCP(PAGO_SERVICIO);
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.deepEqual(r.datos, {
+    formato: "pago_servicio",
+    operacion: "Pago de servicios",
+    monto: 445.1,
+    moneda: "PEN",
+    fecha: "2026-12-07T15:57:00-05:00",
+    numeroOperacion: "04350000",
+    origen: { tipo: "tarjeta_credito", digitos: "1234", nombre: null, moneda: null },
+    destino: null,
+    contraparte: "LUZ DEL SUR",
+  });
+});
+
+test("pago de servicio desde una cuenta", () => {
+  const r = leerCorreoBCP(
+    PAGO_SERVICIO.replace("Tarjeta de crédito **** 1234", "Cuenta de Ahorro Soles **** 7310 Moneda Soles"),
+  );
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.deepEqual(r.datos.origen, { tipo: "cuenta", digitos: "7310", nombre: null, moneda: "PEN" });
+});
