@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { htmlATexto, leerCorreoBCP, leerFecha, leerMonto } from "./parser.ts";
+import {
+  esAvisoSinMovimiento,
+  htmlATexto,
+  leerCorreoBCP,
+  leerFecha,
+  leerMonto,
+  montoProbable,
+} from "./parser.ts";
 
 /** Reproduce la estructura del correo del BCP: tabla de filas etiqueta | valor. */
 function correo(titular: string, filas: [string, string][]) {
@@ -210,4 +217,25 @@ test("casas de cambio por nombre del destinatario", async () => {
   assert.equal(casaDeCambio("KAMBISTA SAC"), "Kambista");
   assert.equal(casaDeCambio("Perez Rojas Ana M."), null);
   assert.equal(casaDeCambio(null), null);
+});
+
+test("monto de un correo de formato desconocido", () => {
+  const pago =
+    "Hola CLIENTE, ¡Tu operación se realizó con éxito! Operación realizada: Pago de servicios " +
+    "Número de operación: 04358174 Empresa: LUZ DEL SUR SAA Cuenta de origen: Tarjeta de crédito **** 1234 " +
+    "Monto total: S/ 445.10 Importe: S/ 445.10 Cargo fijo: S/ 0.00";
+  assert.deepEqual(montoProbable(pago), { monto: 445.1, moneda: "PEN" });
+
+  const sinEtiqueta = "Recibiste un abono de US$ 1,250.00 en tu cuenta. El BCP nunca te pedirá S/ 5.00";
+  assert.deepEqual(montoProbable(sinEtiqueta), { monto: 1250, moneda: "USD" });
+});
+
+test("los avisos de contacto favorito no tienen monto ni son movimientos", () => {
+  const favorito =
+    'Hola Cliente, Tu contacto favorito "Ana" fue creado correctamente. Detalle de favorito ' +
+    "Fecha y hora 21 de Diciembre de 2026 - 01:44 PM Operación Transferencia Terceros BCP " +
+    "Titular Perez Ana Cuenta **** 0000 El BCP nunca te solicitará datos confidenciales";
+  assert.equal(montoProbable(favorito), null);
+  assert.equal(esAvisoSinMovimiento(favorito), true);
+  assert.equal(esAvisoSinMovimiento("Operación realizada Consumo Tarjeta de Débito"), false);
 });

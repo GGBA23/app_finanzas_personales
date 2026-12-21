@@ -1,6 +1,6 @@
 import { timingSafeEqual } from "node:crypto";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { htmlATexto } from "@/lib/correos/parser";
+import { esAvisoSinMovimiento, htmlATexto } from "@/lib/correos/parser";
 import { leerCorreo } from "@/lib/correos/leer";
 import { BANCO_BOLETAS, procesarBoleta, procesarEvento } from "@/lib/correos/procesar";
 import { leerBoletaKambista } from "@/lib/correos/boleta-cambio";
@@ -60,6 +60,10 @@ export async function POST(request: Request) {
   // Yape también manda promociones: si no parece un aviso de yapeo, se ignora sin guardarlo.
   if (esYape && !lectura.ok && !/monto de yapeo/i.test(texto)) {
     return respuesta(422, { error: lectura.motivo });
+  }
+  // Avisos del BCP sin dinero de por medio (contacto favorito): tampoco se guardan.
+  if (!lectura.ok && esAvisoSinMovimiento(texto)) {
+    return respuesta(422, { error: "Aviso del BCP sin movimiento de dinero" });
   }
   const recibidoEn =
     typeof body.recibido_en === "string" && !Number.isNaN(Date.parse(body.recibido_en))

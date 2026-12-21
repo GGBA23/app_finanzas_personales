@@ -1,3 +1,4 @@
+import Link from "next/link";
 import {
   obtenerCategorias,
   obtenerCuentas,
@@ -7,7 +8,9 @@ import {
 } from "@/lib/datos";
 import { createClient } from "@/lib/supabase/server";
 import { cargarContexto, describirReferencia, proponer } from "@/lib/correos/procesar";
-import { fechaLarga } from "@/lib/formato";
+import { fechaLarga, money } from "@/lib/formato";
+import { montoProbable } from "@/lib/correos/parser";
+import type { Moneda } from "@/lib/tipos";
 import { EstadoVacio } from "@/components/estado-vacio";
 import { FormularioRevision } from "./formulario-revision";
 import { descartarEvento, eliminarRegla, releerEvento } from "./acciones";
@@ -36,8 +39,8 @@ export default async function PaginaRevisar() {
         </p>
         <h1 className="mt-1 text-3xl md:text-4xl">Por revisar</h1>
         <p className="mt-2 max-w-xl text-sm text-suave">
-          Correos del banco que no se pudieron registrar solos. Lo que confirmes
-          aquí (un número de cuenta, una categoría) se recuerda para los siguientes.
+          Correos del banco que no se pudieron registrar solos. Lo que confirmes aquí (un número de
+          cuenta, una categoría) se recuerda para los siguientes.
         </p>
       </header>
 
@@ -94,36 +97,68 @@ export default async function PaginaRevisar() {
         <section className="mb-10">
           <h2 className="mb-1 text-xl">No se pudieron leer</h2>
           <p className="mb-3 text-sm text-suave">
-            Formatos de correo que la app todavía no conoce. Si son movimientos
-            reales, regístralos a mano y envía un ejemplo para agregar el formato.
+            Formatos de correo que la app todavía no conoce. Si son movimientos reales, regístralos
+            a mano y envía un ejemplo para agregar el formato.
           </p>
           <ul className="panel divide-y divide-fondo">
-            {ilegibles.map((e) => (
-              <li key={e.id} className="flex items-start justify-between gap-3 px-4 py-3.5">
-                <div className="min-w-0">
-                  <p className="truncate font-medium text-marino">{e.asunto ?? "Sin asunto"}</p>
-                  <p className="text-xs text-suave">
-                    {e.recibido_en ? fechaLarga(e.recibido_en) : ""} · {e.motivo}
-                  </p>
-                </div>
-                <div className="flex shrink-0 gap-1">
-                  {e.texto && (
-                    <form action={releerEvento}>
+            {ilegibles.map((e) => {
+              const importe = e.texto ? montoProbable(e.texto) : null;
+              return (
+                <li key={e.id} className="px-4 py-3.5">
+                  <div className="min-w-0">
+                    <div className="flex items-baseline justify-between gap-3">
+                      <p className="min-w-0 font-medium break-words text-marino">
+                        {e.asunto ?? "Sin asunto"}
+                      </p>
+                      <p
+                        className={`cifra shrink-0 text-[15px] font-semibold ${importe ? "text-marino" : "text-tenue"}`}
+                      >
+                        {importe ? money(importe.monto, importe.moneda as Moneda) : "Sin monto"}
+                      </p>
+                    </div>
+                    <p className="mt-0.5 text-xs text-suave">
+                      {e.recibido_en ? fechaLarga(e.recibido_en) : ""} · {e.motivo}
+                    </p>
+                    {!importe && (
+                      <p className="mt-0.5 text-xs text-tenue">
+                        No trae un monto: probablemente es un aviso, no un movimiento.
+                      </p>
+                    )}
+                    {e.texto && (
+                      <details className="mt-2 text-xs">
+                        <summary className="cursor-pointer text-turquesa-osc">
+                          Ver el correo
+                        </summary>
+                        <p className="mt-1.5 max-h-48 overflow-y-auto rounded-lg bg-fondo p-2.5 leading-relaxed whitespace-pre-line text-marino/80">
+                          {e.texto.slice(0, 1500)}
+                        </p>
+                      </details>
+                    )}
+                  </div>
+                  <div className="mt-2 flex flex-wrap justify-end gap-1">
+                    {importe && (
+                      <Link href="/transacciones/nueva" className="btn-fantasma text-xs">
+                        Registrar a mano
+                      </Link>
+                    )}
+                    {e.texto && (
+                      <form action={releerEvento}>
+                        <input type="hidden" name="evento_id" value={e.id} />
+                        <button type="submit" className="btn-fantasma text-xs">
+                          Volver a leer
+                        </button>
+                      </form>
+                    )}
+                    <form action={descartarEvento}>
                       <input type="hidden" name="evento_id" value={e.id} />
                       <button type="submit" className="btn-fantasma text-xs">
-                        Volver a leer
+                        Descartar
                       </button>
                     </form>
-                  )}
-                  <form action={descartarEvento}>
-                    <input type="hidden" name="evento_id" value={e.id} />
-                    <button type="submit" className="btn-fantasma text-xs">
-                      Descartar
-                    </button>
-                  </form>
-                </div>
-              </li>
-            ))}
+                  </div>
+                </li>
+              );
+            })}
           </ul>
         </section>
       )}
@@ -131,8 +166,8 @@ export default async function PaginaRevisar() {
       <section>
         <h2 className="mb-1 text-xl">Reglas de categoría</h2>
         <p className="mb-3 text-sm text-suave">
-          Si el comercio o destinatario contiene el texto, se usa esa categoría.
-          Se crean al confirmar un correo aquí arriba.
+          Si el comercio o destinatario contiene el texto, se usa esa categoría. Se crean al
+          confirmar un correo aquí arriba.
         </p>
         {reglas.length === 0 ? (
           <p className="text-sm text-tenue">Todavía no hay reglas.</p>

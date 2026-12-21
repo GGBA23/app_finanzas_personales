@@ -317,3 +317,36 @@ export function leerCorreoBCP(texto: string): ResultadoLectura {
     },
   };
 }
+
+// ---------------------------------------------------------------------------
+// Correos que no se pudieron leer
+// ---------------------------------------------------------------------------
+
+const ETIQUETAS_MONTO = [
+  "total del consumo",
+  "monto transferido",
+  "monto total",
+  "monto",
+];
+
+/**
+ * Monto de un correo de formato desconocido, solo para mostrarlo en "Por revisar":
+ * primero el de una etiqueta conocida y, si no hay, el primer importe con moneda
+ * del cuerpo (antes del pie de seguridad del banco). null si no hay ninguno, como
+ * en los avisos que no son movimientos (contacto favorito, cambio de clave…).
+ */
+export function montoProbable(texto: string): { monto: number; moneda: MonedaCorreo } | null {
+  const plano = colapsar(texto);
+  const campos = extraerCampos(plano);
+  for (const clave of ETIQUETAS_MONTO) {
+    const m = leerMonto(campos.get(clave));
+    if (m) return m;
+  }
+  const pie = plano.search(/El BCP nunca|Juntos somos m[aá]s seguros/i);
+  return leerMonto(pie > 0 ? plano.slice(0, pie) : plano);
+}
+
+/** Avisos del BCP que no mueven dinero: se ignoran sin pasar por "Por revisar". */
+export function esAvisoSinMovimiento(texto: string): boolean {
+  return /Constancia de Favorito|contacto favorito .* fue (creado|eliminado)/i.test(colapsar(texto));
+}
