@@ -137,6 +137,34 @@ export async function obtenerTransacciones(filtros: FiltrosTransacciones = {}) {
   };
 }
 
+export type TransaccionDetalle = TransaccionConRelaciones & {
+  /** Correo del que salió, si se registró sola. */
+  evento: {
+    banco: string;
+    asunto: string | null;
+    numero_operacion: string | null;
+    recibido_en: string | null;
+    datos: { contraparte?: string | null; operacion?: string } | null;
+  } | null;
+};
+
+export async function obtenerTransaccion(id: number): Promise<TransaccionDetalle | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transacciones")
+    .select(
+      `*,
+       cuenta:cuentas!transacciones_cuenta_id_fkey (id, nombre, tipo, moneda),
+       cuenta_destino:cuentas!transacciones_cuenta_destino_id_fkey (id, nombre, moneda),
+       categoria:categorias (id, nombre, tipo),
+       evento:eventos_entrada (banco, asunto, numero_operacion, recibido_en, datos)`,
+    )
+    .eq("id", id)
+    .maybeSingle();
+  if (error) fallaDeLectura(error, "el movimiento");
+  return data as unknown as TransaccionDetalle | null;
+}
+
 // ---------------------------------------------------------------------------
 // Automatización por correo
 // ---------------------------------------------------------------------------

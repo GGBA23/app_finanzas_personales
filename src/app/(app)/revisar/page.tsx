@@ -1,6 +1,7 @@
 import {
   obtenerCategorias,
   obtenerCuentas,
+  obtenerDescripcionesUsadas,
   obtenerEventosPorRevisar,
   obtenerReglas,
 } from "@/lib/datos";
@@ -14,11 +15,12 @@ import { descartarEvento, eliminarRegla, releerEvento } from "./acciones";
 export const dynamic = "force-dynamic";
 
 export default async function PaginaRevisar() {
-  const [eventos, cuentas, categorias, reglas] = await Promise.all([
+  const [eventos, cuentas, categorias, reglas, descripciones] = await Promise.all([
     obtenerEventosPorRevisar(),
     obtenerCuentas(),
     obtenerCategorias(),
     obtenerReglas(),
+    obtenerDescripcionesUsadas(),
   ]);
 
   const legibles = eventos.filter((e) => e.estado === "pendiente" && e.datos);
@@ -48,6 +50,12 @@ export default async function PaginaRevisar() {
 
       {legibles.length > 0 && ctx && (
         <section className="mb-10 space-y-4">
+          {/* Sugerencias para el campo Descripción de cada correo. */}
+          <datalist id="descripciones-usadas">
+            {[...new Set(descripciones.map((d) => d.texto))].slice(0, 80).map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
           {legibles.map((e) => {
             const datos = e.datos!;
             const p = proponer(datos, ctx);
@@ -73,6 +81,7 @@ export default async function PaginaRevisar() {
                     origenTexto: describirReferencia(datos.origen),
                     destinoTexto: datos.destino ? describirReferencia(datos.destino) : null,
                     casaDeCambio: p.casaDeCambio,
+                    descripcion: p.descripcion,
                   }}
                 />
               </article>
