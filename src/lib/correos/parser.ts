@@ -10,6 +10,7 @@ export type MonedaCorreo = "PEN" | "USD" | "EUR";
 export type FormatoCorreo =
   | "consumo_debito"
   | "consumo_credito"
+  | "pago_servicio"
   | "transferencia_terceros"
   | "transferencia_propia"
   | "yapeo";
@@ -245,6 +246,7 @@ function leerNumeroOperacion(valor: string | undefined) {
 // ---------------------------------------------------------------------------
 
 export function leerCorreoBCP(texto: string): ResultadoLectura {
+  if (esPagoDeServicio(texto)) return leerPagoServicio(texto);
   const campos = extraerCampos(colapsar(texto));
   const operacion = campos.get("operacion realizada");
   if (!operacion) {
@@ -316,4 +318,96 @@ export function leerCorreoBCP(texto: string): ResultadoLectura {
       contraparte: formato === "transferencia_terceros" ? destino.nombre : null,
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Constancia de pago de servicio (luz, agua, celular…)
+// ---------------------------------------------------------------------------
+
+/**
+ * Este correo tiene otro diseño: "Etiqueta: valor" en una sola línea, sin la
+ * tabla de los demás avisos del BCP.
+ */
+const ETIQUETAS_PAGO =
+  "Operaci[oó]n realizada|N[uú]mero de operaci[oó]n|Fecha y hora|Empresa|Servicio|Titular del servicio|C[oó]digo de usuario|Cuenta de origen|Monto total|N\\s*[°º]\\s*\\d+\\s*Doc\\.? pago|Vencimiento|Importe|Cargo fijo|Mora";
+
+function campoPago(texto: string, etiqueta: string): string | null {
+  const m = texto.match(
+    new RegExp(`(?:^|\\s)(?:${etiqueta})\\s*:\\s*(.*?)\\s*(?=\\s(?:${ETIQUETAS_PAGO})\\s*:|\\sSi deseas verificar|$)`, "i"),
+  );
+  return m?.[1].trim() || null;
+}
+
+function esPagoDeServicio(texto: string) {
+  return /Operaci[oó]n realizada\s*:\s*Pago de servicios?/i.test(colapsar(texto));
+}
+
+function leerPagoServicio(textoOriginal: string): ResultadoLectura {
+  const texto = colapsar(textoOriginal);
+  const operacion = campoPago(texto, "Operaci[oó]n realizada") ?? "Pago de servicios";
+
+  const importe = leerMonto(
+    campoPago(texto, "Monto total") ?? campoPago(texto, "Importe") ?? undefined,
+  );
+  if (!importe) return { ok: false, motivo: "No se pudo leer el monto del pago." };
+
+  const fecha = leerFecha(campoPago(texto, "Fecha y hora") ?? undefined);
+  if (!fecha) return { ok: false, motivo: "No se pudo leer la fecha del pago." };
+
+  const cuenta = campoPago(texto, "Cuenta de origen") ?? "";
+  const digitos = cuenta.match(/\*+\s*(\d{4})\b/)?.[1];
+  if (!digitos) return { ok: false, motivo: 'No se pudo leer la "Cuenta de origen".' };
+  const n = normalizar(cuenta);
+  const tipo: TipoIdentificador = n.includes("tarjeta de credito")
+    ? "tarjeta_credito"
+    : n.includes("tarjeta de debito")
+      ? "tarjeta_debito"
+      : "cuenta";
+
+  return {
+    ok: true,
+    datos: {
+      formato: "pago_servicio",
+      operacion,
+      ...importe,
+      fecha,
+      numeroOperacion: leerNumeroOperacion(campoPago(texto, "N[uú]mero de operaci[oó]n") ?? undefined),
+      origen: { tipo, digitos, nombre: null, moneda: leerMoneda(cuenta) },
+      destino: null,
+      contraparte: campoPago(texto, "Servicio") ?? campoPago(texto, "Empresa"),
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------
+// Correos que no se pudieron leer
+// ---------------------------------------------------------------------------
+
+const ETIQUETAS_MONTO = [
+  "total del consumo",
+  "monto transferido",
+  "monto total",
+  "monto",
+];
+
+/**
+ * Monto de un correo de formato desconocido, solo para mostrarlo en "Por revisar":
+ * primero el de una etiqueta conocida y, si no hay, el primer importe con moneda
+ * del cuerpo (antes del pie de seguridad del banco). null si no hay ninguno, como
+ * en los avisos que no son movimientos (contacto favorito, cambio de clave…).
+ */
+export function montoProbable(texto: string): { monto: number; moneda: MonedaCorreo } | null {
+  const plano = colapsar(texto);
+  const campos = extraerCampos(plano);
+  for (const clave of ETIQUETAS_MONTO) {
+    const m = leerMonto(campos.get(clave));
+    if (m) return m;
+  }
+  const pie = plano.search(/El BCP nunca|Juntos somos m[aá]s seguros/i);
+  return leerMonto(pie > 0 ? plano.slice(0, pie) : plano);
+}
+
+/** Avisos del BCP que no mueven dinero: se ignoran sin pasar por "Por revisar". */
+export function esAvisoSinMovimiento(texto: string): boolean {
+  return /Constancia de Favorito|contacto favorito .* fue (creado|eliminado)/i.test(colapsar(texto));
 }

@@ -95,8 +95,8 @@ Gmail ──(Apps Script, cada 10 min)──► POST /api/ingesta/correo ──�
                                                                         └─ si falta algo ─► /revisar
 ```
 
-- **Formatos que lee hoy:** consumo con tarjeta de débito, transferencia a terceros
-  y transferencia entre mis cuentas ([src/lib/correos/parser.ts](src/lib/correos/parser.ts),
+- **Formatos que lee hoy:** consumo con tarjeta de débito o de crédito, transferencia a
+  terceros, transferencia entre mis cuentas, pago de servicios y yapeos ([src/lib/correos/parser.ts](src/lib/correos/parser.ts),
   con tests en `npm test`). Un formato desconocido no se registra: queda en "Por revisar".
 - **Qué cuenta es:** por los últimos 4 dígitos que registras en cada cuenta
   ("Números asociados"). La base impide asociar el mismo número a dos cuentas.

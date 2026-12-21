@@ -131,7 +131,9 @@ export async function confirmarEvento(
       fecha: evento.datos.fecha,
       descripcion:
         descripcionEscrita ||
-        (evento.datos.formato === "consumo_debito" || evento.datos.formato === "consumo_credito"
+        (evento.datos.formato === "consumo_debito" ||
+        evento.datos.formato === "consumo_credito" ||
+        evento.datos.formato === "pago_servicio"
           ? evento.datos.contraparte
           : evento.datos.formato === "yapeo"
             ? evento.datos.contraparte

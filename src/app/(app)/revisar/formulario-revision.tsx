@@ -13,6 +13,7 @@ const INICIAL: EstadoRevision = { ok: false, error: null, mensaje: null };
 const ETIQUETA_FORMATO: Record<DatosCorreo["formato"], string> = {
   consumo_debito: "Consumo con tarjeta de débito",
   consumo_credito: "Consumo con tarjeta de crédito",
+  pago_servicio: "Pago de servicio",
   transferencia_terceros: "Transferencia a terceros",
   transferencia_propia: "Transferencia entre mis cuentas",
   yapeo: "Yapeo",
@@ -54,9 +55,9 @@ export function FormularioRevision({
   const [recibido, setRecibido] = useState(datos.recibido ? String(datos.recibido) : "");
 
   const activas = cuentas.filter((c) => c.activa);
-  // Un consumo con tarjeta de crédito sale de la tarjeta; el resto, de una cuenta bancaria.
+  // Lo pagado con tarjeta de crédito sale de la tarjeta; el resto, de una cuenta bancaria.
   const origenes = activas.filter((c) =>
-    datos.formato === "consumo_credito"
+    datos.origen.tipo === "tarjeta_credito"
       ? c.tipo === "tarjeta_credito"
       : c.tipo === "debito" || c.tipo === "ahorro",
   );

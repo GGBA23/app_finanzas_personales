@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { htmlATexto, leerCorreoBCP, leerFecha, leerMonto } from "./parser.ts";
+import {
+  esAvisoSinMovimiento,
+  htmlATexto,
+  leerCorreoBCP,
+  leerFecha,
+  leerMonto,
+  montoProbable,
+} from "./parser.ts";
 
 /** Reproduce la estructura del correo del BCP: tabla de filas etiqueta | valor. */
 function correo(titular: string, filas: [string, string][]) {
@@ -210,4 +217,59 @@ test("casas de cambio por nombre del destinatario", async () => {
   assert.equal(casaDeCambio("KAMBISTA SAC"), "Kambista");
   assert.equal(casaDeCambio("Perez Rojas Ana M."), null);
   assert.equal(casaDeCambio(null), null);
+});
+
+test("monto de un correo de formato desconocido", () => {
+  const pago =
+    "Hola CLIENTE, ¡Tu operación se realizó con éxito! Operación realizada: Pago de servicios " +
+    "Número de operación: 04358174 Empresa: LUZ DEL SUR SAA Cuenta de origen: Tarjeta de crédito **** 1234 " +
+    "Monto total: S/ 445.10 Importe: S/ 445.10 Cargo fijo: S/ 0.00";
+  assert.deepEqual(montoProbable(pago), { monto: 445.1, moneda: "PEN" });
+
+  const sinEtiqueta = "Recibiste un abono de US$ 1,250.00 en tu cuenta. El BCP nunca te pedirá S/ 5.00";
+  assert.deepEqual(montoProbable(sinEtiqueta), { monto: 1250, moneda: "USD" });
+});
+
+test("los avisos de contacto favorito no tienen monto ni son movimientos", () => {
+  const favorito =
+    'Hola Cliente, Tu contacto favorito "Ana" fue creado correctamente. Detalle de favorito ' +
+    "Fecha y hora 21 de Diciembre de 2026 - 01:44 PM Operación Transferencia Terceros BCP " +
+    "Titular Perez Ana Cuenta **** 0000 El BCP nunca te solicitará datos confidenciales";
+  assert.equal(montoProbable(favorito), null);
+  assert.equal(esAvisoSinMovimiento(favorito), true);
+  assert.equal(esAvisoSinMovimiento("Operación realizada Consumo Tarjeta de Débito"), false);
+});
+
+/** Texto del correo "Constancia de pago de servicio" (datos del cliente inventados). */
+const PAGO_SERVICIO =
+  "Hola CLIENTE EJEMPLO, ¡Tu operación se realizó con éxito! Operación realizada: Pago de servicios " +
+  "Número de operación: 04350000 Fecha y hora: Lunes, 07 Diciembre 2026 - 03:57 P. M. " +
+  "Empresa: LUZ DEL SUR SAA Servicio: LUZ DEL SUR Titular del servicio: PEREZ ROJAS ANA " +
+  "Código de usuario: 123456 Cuenta de origen: Tarjeta de crédito **** 1234 CLIENTE EJEMPLO " +
+  "Monto total: S/ 445.10 Nº 1 Doc. pago: 000000000000000000000001234567 Vencimiento: 12/12/2026 " +
+  "Importe: S/ 445.10 Cargo fijo: S/ 0.00 Mora: S/ 0.00 Si deseas verificar la operación, puedes " +
+  "hacerlo en nuestra Banca por Internet.";
+
+test("pago de servicio con tarjeta de crédito", () => {
+  const r = leerCorreoBCP(PAGO_SERVICIO);
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.deepEqual(r.datos, {
+    formato: "pago_servicio",
+    operacion: "Pago de servicios",
+    monto: 445.1,
+    moneda: "PEN",
+    fecha: "2026-12-07T15:57:00-05:00",
+    numeroOperacion: "04350000",
+    origen: { tipo: "tarjeta_credito", digitos: "1234", nombre: null, moneda: null },
+    destino: null,
+    contraparte: "LUZ DEL SUR",
+  });
+});
+
+test("pago de servicio desde una cuenta", () => {
+  const r = leerCorreoBCP(
+    PAGO_SERVICIO.replace("Tarjeta de crédito **** 1234", "Cuenta de Ahorro Soles **** 7310 Moneda Soles"),
+  );
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.deepEqual(r.datos.origen, { tipo: "cuenta", digitos: "7310", nombre: null, moneda: "PEN" });
 });
