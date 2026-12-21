@@ -7,7 +7,7 @@ import {
   obtenerSaldos,
   obtenerTransacciones,
 } from "@/lib/datos";
-import { money, saldo } from "@/lib/formato";
+import { ZONA_HORARIA, money, saldo } from "@/lib/formato";
 import { saldosOcultos } from "@/lib/privacidad";
 import { BotonSaldos } from "@/components/boton-saldos";
 import { ETIQUETA_TIPO_CUENTA, type Moneda } from "@/lib/tipos";
@@ -252,6 +252,7 @@ export default async function Resumen() {
 
 function Encabezado({ oculto }: { oculto: boolean }) {
   const hoy = new Intl.DateTimeFormat("es-PE", {
+    timeZone: ZONA_HORARIA,
     weekday: "long",
     day: "numeric",
     month: "long",

@@ -19,8 +19,28 @@ export function money(monto: number, moneda: Moneda) {
   return `${monto < 0 ? "-" : ""}${simbolo(moneda)} ${n}`;
 }
 
+/**
+ * Las fechas se muestran y se escriben en hora de Lima (UTC-5, sin horario de
+ * verano). El servidor de Vercel corre en UTC: sin zona fija, un movimiento de
+ * las 7 p. m. salía con el día siguiente.
+ */
+export const ZONA_HORARIA = "America/Lima";
+const DESFASE_LIMA = "-05:00";
+
+/** "2026-12-20T19:00" (lo que escribe el usuario, hora de Lima) → instante exacto. */
+export function instanteLima(fechaLocal: string): Date {
+  const conSegundos = /T\d{2}:\d{2}$/.test(fechaLocal) ? `${fechaLocal}:00` : fechaLocal;
+  return new Date(`${conSegundos}${DESFASE_LIMA}`);
+}
+
+/** "2026-12-20" → inicio o fin de ese día en Lima. */
+export function limiteDelDia(dia: string, extremo: "inicio" | "fin"): Date {
+  return instanteLima(`${dia}T${extremo === "inicio" ? "00:00:00" : "23:59:59.999"}`);
+}
+
 export function fechaCorta(iso: string) {
   return new Intl.DateTimeFormat("es-PE", {
+    timeZone: ZONA_HORARIA,
     day: "2-digit",
     month: "short",
   }).format(new Date(iso));
@@ -28,6 +48,7 @@ export function fechaCorta(iso: string) {
 
 export function fechaLarga(iso: string) {
   return new Intl.DateTimeFormat("es-PE", {
+    timeZone: ZONA_HORARIA,
     day: "2-digit",
     month: "long",
     year: "numeric",
@@ -36,10 +57,22 @@ export function fechaLarga(iso: string) {
   }).format(new Date(iso));
 }
 
-/** Valor para <input type="datetime-local"> en hora local. */
+/** Valor para <input type="datetime-local"> en hora de Lima. */
 export function paraInputDateTime(d: Date = new Date()) {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+  const partes = Object.fromEntries(
+    new Intl.DateTimeFormat("en-CA", {
+      timeZone: ZONA_HORARIA,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hourCycle: "h23",
+    })
+      .formatToParts(d)
+      .map((p) => [p.type, p.value]),
+  );
+  return `${partes.year}-${partes.month}-${partes.day}T${partes.hour}:${partes.minute}`;
 }
 
 export function diaDelMes(dia: number | null) {
