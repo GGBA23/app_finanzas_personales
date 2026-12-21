@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { obtenerCreditoDeCuenta, obtenerCuentas } from "@/lib/datos";
 import { advertenciaCredito, validarTransaccion } from "@/lib/validaciones";
@@ -132,4 +133,6 @@ export async function eliminarTransaccion(formData: FormData) {
   revalidatePath("/");
   revalidatePath("/cuentas");
   revalidatePath("/transacciones");
+  // Borrado desde el detalle: esa página ya no existe.
+  if (formData.get("volver") === "1") redirect("/transacciones");
 }

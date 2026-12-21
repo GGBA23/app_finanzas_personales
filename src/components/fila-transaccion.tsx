@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { money, fechaCorta, tipoCambioLegible } from "@/lib/formato";
 import type { Moneda } from "@/lib/tipos";
 import type { TransaccionConRelaciones } from "@/lib/datos";
@@ -15,6 +16,7 @@ export function FilaTransaccion({
   t: TransaccionConRelaciones;
   accion?: React.ReactNode;
 }) {
+  // Toda la fila (menos la acción) abre el detalle: en el celular el texto se corta.
   const marca = MARCA[t.tipo];
   const titulo =
     t.descripcion?.trim() ||
@@ -27,7 +29,11 @@ export function FilaTransaccion({
       : `${t.categoria?.nombre ?? "—"} · ${t.cuenta?.nombre ?? "—"}`;
 
   return (
-    <li className="flex items-center gap-3 px-4 py-3.5">
+    <li className="flex items-center gap-1 pr-2">
+      <Link
+        href={`/transacciones/${t.id}`}
+        className="flex min-w-0 flex-1 items-center gap-3 py-3.5 pl-4 pr-2 transition hover:bg-marino/[0.03] active:bg-marino/5"
+      >
       <span
         className={`mt-0.5 h-1.5 w-1.5 shrink-0 rounded-full ${marca.punto}`}
         aria-hidden
@@ -55,8 +61,9 @@ export function FilaTransaccion({
           </p>
         )}
       </div>
+      </Link>
 
-      {accion && <div className="shrink-0 pl-1">{accion}</div>}
+      {accion && <div className="shrink-0">{accion}</div>}
     </li>
   );
 }

@@ -28,6 +28,8 @@ export type PropuestaCliente = {
   origenTexto: string;
   destinoTexto: string | null;
   casaDeCambio: string | null;
+  /** Descripción que se usa si el campo queda vacío. */
+  descripcion: string | null;
 };
 
 export function FormularioRevision({
@@ -250,6 +252,26 @@ export function FormularioRevision({
             )}
           </div>
         )}
+
+        <div>
+          <label className="etiqueta" htmlFor={`descripcion-${eventoId}`}>
+            Descripción <span className="text-tenue">· opcional</span>
+          </label>
+          <input
+            id={`descripcion-${eventoId}`}
+            name="descripcion"
+            maxLength={140}
+            className="campo"
+            placeholder={propuesta.descripcion ?? "Sin descripción"}
+            list="descripciones-usadas"
+            autoComplete="off"
+          />
+          {propuesta.descripcion && (
+            <p className="mt-1.5 text-xs text-tenue">
+              Si lo dejas vacío, queda &quot;{propuesta.descripcion}&quot;.
+            </p>
+          )}
+        </div>
 
         {estado.error && (
           <p className="aviso-error">

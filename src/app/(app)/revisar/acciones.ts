@@ -75,6 +75,7 @@ export async function confirmarEvento(
   const recordarDestino = formData.get("recordar_destino") === "on";
   const recordarRegla = formData.get("recordar_regla") === "on";
   const patron = String(formData.get("patron") ?? "").trim();
+  const descripcionEscrita = String(formData.get("descripcion") ?? "").trim().slice(0, 140);
 
   if (!eventoId) return falla("Falta el evento.");
   if (tipo !== "gasto" && tipo !== "transferencia") return falla("Tipo de movimiento inválido.");
@@ -129,7 +130,8 @@ export async function confirmarEvento(
       monto: evento.datos.monto,
       fecha: evento.datos.fecha,
       descripcion:
-        evento.datos.formato === "consumo_debito" || evento.datos.formato === "consumo_credito"
+        descripcionEscrita ||
+        (evento.datos.formato === "consumo_debito" || evento.datos.formato === "consumo_credito"
           ? evento.datos.contraparte
           : evento.datos.formato === "yapeo"
             ? evento.datos.contraparte
@@ -139,7 +141,7 @@ export async function confirmarEvento(
               ? `Cambio de moneda en ${evento.datos.contraparte}`
               : tipo === "gasto" && evento.datos.contraparte
                 ? `Transferencia a ${evento.datos.contraparte}`
-                : null,
+                : null),
     },
     ctx,
     tipoCambio,

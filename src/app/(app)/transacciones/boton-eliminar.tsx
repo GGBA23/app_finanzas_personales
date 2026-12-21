@@ -8,7 +8,16 @@ import { eliminarTransaccion } from "./acciones";
  * Borrado en dos pasos: el primer toque pide confirmación en la misma fila;
  * solo "Borrar" elimina. Se cancela con "No", con Escape o tocando fuera.
  */
-export function BotonEliminar({ id, titulo }: { id: number; titulo: string }) {
+export function BotonEliminar({
+  id,
+  titulo,
+  volver = false,
+}: {
+  id: number;
+  titulo: string;
+  /** Tras borrar, volver a la lista (se usa en el detalle del movimiento). */
+  volver?: boolean;
+}) {
   const [confirmando, setConfirmando] = useState(false);
   const contenedor = useRef<HTMLDivElement>(null);
   const botonBorrar = useRef<HTMLButtonElement>(null);
@@ -57,6 +66,7 @@ export function BotonEliminar({ id, titulo }: { id: number; titulo: string }) {
     <div ref={contenedor} role="group" aria-label="Confirmar eliminación" className="flex items-center gap-1">
       <form action={eliminarTransaccion}>
         <input type="hidden" name="id" value={id} />
+        {volver && <input type="hidden" name="volver" value="1" />}
         <BotonConfirmar referencia={botonBorrar} />
       </form>
       <button
