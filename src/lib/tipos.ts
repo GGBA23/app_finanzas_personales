@@ -60,6 +60,8 @@ export type Transaccion = {
   monto: number;
   moneda: Moneda;
   tipo_cambio: number | null;
+  /** Pago de tarjeta: moneda de la deuda que se paga; null = la de la tarjeta (migración 07). */
+  moneda_destino?: Moneda | null;
   fecha: string;
   descripcion: string | null;
   origen_registro: "telegram" | "manual" | "recurrente" | "correo";
@@ -82,8 +84,21 @@ export type CreditoDisponible = {
   nombre: string;
   moneda: Moneda;
   limite_credito: number;
+  /** Disponible de la línea: límite menos la deuda en la moneda de la tarjeta. */
   credito_disponible: number;
+  /** Deuda en la moneda de la tarjeta y en la otra (PEN/USD), sin convertir (migración 07). */
+  deuda?: number;
+  moneda_secundaria?: Moneda;
+  deuda_secundaria?: number;
 };
+
+/** Monedas en que el BCP lleva la deuda de una tarjeta de crédito. */
+export const MONEDAS_TARJETA: Moneda[] = ["PEN", "USD"];
+
+/** La otra moneda de una tarjeta bimoneda. */
+export function otraMonedaTarjeta(moneda: Moneda): Moneda {
+  return moneda === "USD" ? "PEN" : "USD";
+}
 
 /** "yape": últimos 3 dígitos del celular con el que se yapea desde esta cuenta (migración 06). */
 export type TipoIdentificador = "cuenta" | "tarjeta_debito" | "tarjeta_credito" | "yape";

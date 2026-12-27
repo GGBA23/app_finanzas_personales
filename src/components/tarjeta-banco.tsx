@@ -70,12 +70,15 @@ export function TarjetaBanco({
   oculto,
   valor,
   etiquetaValor,
+  nota = null,
 }: {
   cuenta: Cuenta;
   numeros: Identificador[];
   oculto: boolean;
   valor: number | null;
   etiquetaValor: string;
+  /** Línea extra bajo el valor (deuda en la otra moneda de una tarjeta). */
+  nota?: string | null;
 }) {
   const credito = cuenta.tipo === "tarjeta_credito";
   const id = `tb${cuenta.id}`;
@@ -257,6 +260,7 @@ export function TarjetaBanco({
                 </span>
               </div>
             )}
+            {nota && <p className="cifra mt-[1cqw] text-[2.8cqw] font-semibold">{nota}</p>}
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-[1.5cqw]">

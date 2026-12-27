@@ -14,8 +14,10 @@ import {
 import type { ReferenciaCuenta } from "@/lib/correos/parser";
 import { casaDeCambio } from "@/lib/correos/casas-cambio";
 import { leerCorreo } from "@/lib/correos/leer";
+import { monedaDeLlegada } from "@/lib/validaciones";
 import {
   identificadoresPermitidos,
+  MONEDAS_TARJETA,
   type EventoEntrada,
   type TipoTransaccion,
 } from "@/lib/tipos";
@@ -96,10 +98,18 @@ export async function confirmarEvento(
 
   const origen = ctx.cuentas.find((c) => c.id === cuentaId);
   const destino = ctx.cuentas.find((c) => c.id === destinoId);
-  const cruzaMonedas = tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda;
+  // Pagar la tarjeta: se paga la deuda en la moneda que sale (cuenta en dólares → deuda en dólares).
+  const monedaDestino =
+    tipo === "transferencia" &&
+    destino?.tipo === "tarjeta_credito" &&
+    MONEDAS_TARJETA.includes(evento.datos.moneda)
+      ? evento.datos.moneda
+      : null;
+  const llegada = destino ? monedaDeLlegada(destino, monedaDestino) : null;
+  const cruzaMonedas = tipo === "transferencia" && origen && destino && origen.moneda !== llegada;
   // Se pide lo que llegó (dato que tienes a mano) y de ahí sale el tipo de cambio.
   if (cruzaMonedas && !(recibido && recibido > 0)) {
-    return falla(`Indica cuánto llegó a ${destino.nombre} en ${destino.moneda}.`);
+    return falla(`Indica cuánto llegó a ${destino.nombre} en ${llegada}.`);
   }
   const tipoCambio = cruzaMonedas && recibido ? recibido / evento.datos.monto : null;
 
@@ -128,6 +138,8 @@ export async function confirmarEvento(
       destinoId,
       categoriaId,
       monto: evento.datos.monto,
+      moneda: evento.datos.moneda,
+      monedaDestino,
       fecha: evento.datos.fecha,
       descripcion:
         descripcionEscrita ||

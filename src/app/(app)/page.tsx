@@ -142,6 +142,8 @@ export default async function Resumen() {
           const limite = Number(t.limite_credito);
           const disponible = Number(t.credito_disponible);
           const deuda = limite - disponible;
+          // Deuda en la otra moneda (consumos en dólares): se muestra aparte, sin convertir.
+          const otra = Number(t.deuda_secundaria ?? 0);
           const usado =
             limite > 0 ? Math.min(100, Math.max(0, (deuda / limite) * 100)) : 0;
           const cuenta = cuentaPorId.get(t.cuenta_id);
@@ -155,9 +157,15 @@ export default async function Resumen() {
                 </span>
               </div>
 
-              <p className="mt-3 text-xs text-suave">Deuda actual · {t.moneda}</p>
+              <p className="mt-3 text-xs text-suave">Deuda actual</p>
               <p className="cifra text-2xl font-bold text-marino">
                 {saldo(deuda, t.moneda, oculto)}
+                {otra !== 0 && t.moneda_secundaria && (
+                  <span className="text-lg text-suave">
+                    {" · "}
+                    {saldo(otra, t.moneda_secundaria, oculto)}
+                  </span>
+                )}
               </p>
 
               <div className="mt-3 h-2 overflow-hidden rounded-full bg-fondo">
@@ -176,6 +184,12 @@ export default async function Resumen() {
                   }`}
                 >
                   {saldo(disponible, t.moneda, oculto)} disponible
+                  {otra > 0 && t.moneda_secundaria && (
+                    <span className="text-tenue">
+                      {" "}
+                      menos la deuda en {t.moneda_secundaria === "USD" ? "dólares" : "soles"}
+                    </span>
+                  )}
                 </span>
                 <span className="cifra text-tenue">
                   de {money(limite, t.moneda)}

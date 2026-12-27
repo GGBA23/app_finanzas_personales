@@ -4,8 +4,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { obtenerCreditoDeCuenta, obtenerCuentas } from "@/lib/datos";
-import { advertenciaCredito, validarTransaccion } from "@/lib/validaciones";
-import type { TipoTransaccion } from "@/lib/tipos";
+import { advertenciaCredito, monedaDeLlegada, validarTransaccion } from "@/lib/validaciones";
+import { MONEDAS, type Moneda, type TipoTransaccion } from "@/lib/tipos";
 import { instanteLima } from "@/lib/formato";
 
 export type EstadoTransaccion = {
@@ -35,6 +35,8 @@ export async function crearTransaccion(
   const tipoCambioBruto = numeroOpcional(formData.get("tipo_cambio"));
   const fechaLocal = String(formData.get("fecha") ?? "").trim();
   const descripcion = String(formData.get("descripcion") ?? "").trim() || null;
+  const monedaElegida = String(formData.get("moneda") ?? "") as Moneda;
+  const monedaDestinoElegida = String(formData.get("moneda_destino") ?? "") as Moneda;
 
   if (!["ingreso", "gasto", "transferencia"].includes(tipo)) {
     return { ok: false, errores: ["Elige el tipo de movimiento."], advertencia: null };
@@ -45,7 +47,13 @@ export async function crearTransaccion(
   const origen = cuentas.find((c) => c.id === cuentaId) ?? null;
   const destino = cuentas.find((c) => c.id === cuentaDestinoId) ?? null;
 
-  const mismaMoneda = origen && destino && origen.moneda === destino.moneda;
+  // Consumo en una tarjeta bimoneda: puede ir en soles o en dólares.
+  const moneda = MONEDAS.includes(monedaElegida) ? monedaElegida : (origen?.moneda ?? null);
+  // Pago de tarjeta: qué deuda se paga (vacío = la de la moneda de la tarjeta).
+  const monedaDestino =
+    tipo === "transferencia" && MONEDAS.includes(monedaDestinoElegida) ? monedaDestinoElegida : null;
+  const mismaMoneda =
+    origen && destino && origen.moneda === monedaDeLlegada(destino, monedaDestino);
   const tipoCambio =
     tipo === "transferencia" && !mismaMoneda ? tipoCambioBruto : null;
 
@@ -58,6 +66,8 @@ export async function crearTransaccion(
       monto,
       tipo_cambio: tipoCambio,
       fecha: fechaLocal || null,
+      moneda,
+      moneda_destino: monedaDestino,
     },
     cuentas,
   );
@@ -81,7 +91,7 @@ export async function crearTransaccion(
 
   // Regla 6.5: el exceso de crédito advierte, nunca bloquea.
   let advertencia: string | null = null;
-  if (tipo === "gasto" && origen.tipo === "tarjeta_credito") {
+  if (tipo === "gasto" && origen.tipo === "tarjeta_credito" && moneda === origen.moneda) {
     const credito = await obtenerCreditoDeCuenta(origen.id);
     if (credito) {
       advertencia = advertenciaCredito(
@@ -99,8 +109,9 @@ export async function crearTransaccion(
     cuenta_destino_id: tipo === "transferencia" ? cuentaDestinoId : null,
     categoria_id: categoriaId,
     monto,
-    // Regla 5: la transacción se registra en la moneda de la cuenta de origen.
-    moneda: origen.moneda,
+    // Regla 5: la moneda de la cuenta de origen (o la del consumo, en una tarjeta bimoneda).
+    moneda: moneda ?? origen.moneda,
+    ...(monedaDestino && monedaDestino !== destino?.moneda ? { moneda_destino: monedaDestino } : {}),
     tipo_cambio: tipoCambio,
     // El servidor corre en UTC: la hora escrita es de Lima.
     fecha: instanteLima(fechaLocal).toISOString(),

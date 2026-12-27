@@ -40,8 +40,10 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
     esTarjeta ? obtenerCreditos() : Promise.resolve([]),
   ]);
 
+  const credito = creditos.find((c) => c.cuenta_id === cuentaId);
+  const deudaOtra = Number(credito?.deuda_secundaria ?? 0);
   const valor = esTarjeta
-    ? Number(creditos.find((c) => c.cuenta_id === cuentaId)?.credito_disponible ?? 0)
+    ? Number(credito?.credito_disponible ?? 0)
     : Number(saldos.find((s) => s.cuenta_id === cuentaId)?.saldo_actual ?? cuenta.saldo_inicial);
   const permitidos = identificadoresPermitidos(cuenta.tipo);
   const hayTarjetas = identificadores.some((i) => esNumeroDeTarjeta(i.tipo));
@@ -74,6 +76,34 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
           {saldo(valor, cuenta.moneda, oculto)}
         </span>
       </section>
+
+      {esTarjeta && credito?.deuda !== undefined && (
+        <section className="panel -mt-5 mb-8 space-y-2 px-5 py-4 text-sm">
+          <p className="flex justify-between gap-3">
+            <span className="text-suave">Deuda en {cuenta.moneda === "USD" ? "dólares" : "soles"}</span>
+            <span className="cifra font-semibold text-marino">
+              {saldo(Number(credito.deuda), cuenta.moneda, oculto)}
+            </span>
+          </p>
+          {credito.moneda_secundaria && (
+            <p className="flex justify-between gap-3">
+              <span className="text-suave">
+                Deuda en {credito.moneda_secundaria === "USD" ? "dólares" : "soles"}
+              </span>
+              <span className="cifra font-semibold text-marino">
+                {saldo(deudaOtra, credito.moneda_secundaria, oculto)}
+              </span>
+            </p>
+          )}
+          {deudaOtra > 0 && (
+            <p className="text-xs text-tenue">
+              El disponible no descuenta la deuda en{" "}
+              {credito.moneda_secundaria === "USD" ? "dólares" : "soles"}: el banco la convierte con
+              su propio tipo de cambio. Tu disponible exacto está en la app del BCP.
+            </p>
+          )}
+        </section>
+      )}
 
       {permitidos.length > 0 ? (
         <section>
