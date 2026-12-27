@@ -1,12 +1,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { validarTransaccion } from "@/lib/validaciones";
-import type {
-  Categoria,
-  Cuenta,
-  EventoEntrada,
-  Identificador,
-  ReglaCategoria,
-  TipoTransaccion,
+import { monedaDeLlegada, validarTransaccion } from "@/lib/validaciones";
+import {
+  MONEDAS_TARJETA,
+  type Categoria,
+  type Cuenta,
+  type EventoEntrada,
+  type Identificador,
+  type Moneda,
+  type ReglaCategoria,
+  type TipoTransaccion,
 } from "@/lib/tipos";
 import { normalizar, type DatosCorreo, type ReferenciaCuenta } from "./parser";
 import { anteriorAlSaldoInicial } from "./saldo-inicial";
@@ -35,6 +37,10 @@ export type Propuesta = {
   destinoId: number | null;
   categoriaId: number | null;
   monto: number;
+  /** Moneda del monto (la del correo). */
+  moneda: Moneda;
+  /** Pago de tarjeta: deuda que se paga (la de la moneda que sale). */
+  monedaDestino: Moneda | null;
   fecha: string;
   descripcion: string | null;
   /** Nombre de la casa de cambio si el correo es un cambio de moneda. */
@@ -154,12 +160,28 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
     );
   }
 
-  if (origen && origen.moneda !== datos.moneda) {
+  // Una tarjeta de crédito bimoneda acepta consumos en soles y en dólares.
+  const bimoneda =
+    tipo === "gasto" && origen?.tipo === "tarjeta_credito" && MONEDAS_TARJETA.includes(datos.moneda);
+  if (origen && origen.moneda !== datos.moneda && !bimoneda) {
     faltantes.push(
       `El monto viene en ${datos.moneda}, pero ${origen.nombre} es una cuenta en ${origen.moneda}.`,
     );
   }
-  if (!casa && tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda) {
+  // Pagar la tarjeta desde una cuenta en dólares paga la deuda en dólares (y en soles, la de soles).
+  const monedaDestino =
+    tipo === "transferencia" &&
+    destino?.tipo === "tarjeta_credito" &&
+    MONEDAS_TARJETA.includes(datos.moneda)
+      ? datos.moneda
+      : null;
+  if (
+    !casa &&
+    tipo === "transferencia" &&
+    origen &&
+    destino &&
+    origen.moneda !== monedaDeLlegada(destino, monedaDestino)
+  ) {
     faltantes.push("La transferencia cruza monedas: falta el tipo de cambio.");
   }
   for (const c of [origen, destino]) {
@@ -187,6 +209,8 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
     destinoId: tipo === "transferencia" ? (destino?.id ?? null) : null,
     categoriaId,
     monto: datos.monto,
+    moneda: datos.moneda,
+    monedaDestino,
     fecha: datos.fecha,
     descripcion,
     casaDeCambio: casa,
@@ -235,6 +259,8 @@ export async function registrar(
       monto: p.monto,
       tipo_cambio: tipoCambio,
       fecha: p.fecha,
+      moneda: p.moneda,
+      moneda_destino: p.monedaDestino,
     },
     ctx.cuentas,
   );
@@ -244,7 +270,6 @@ export async function registrar(
     return { estado: "pendiente", motivo };
   }
 
-  const origen = ctx.cuentas.find((c) => c.id === p.cuentaId)!;
   const { data, error } = await db
     .from("transacciones")
     .insert({
@@ -253,7 +278,12 @@ export async function registrar(
       cuenta_destino_id: p.destinoId,
       categoria_id: p.categoriaId,
       monto: p.monto,
-      moneda: origen.moneda,
+      moneda: p.moneda,
+      // Solo se guarda si se paga la deuda en la otra moneda de la tarjeta.
+      ...(p.monedaDestino &&
+      p.monedaDestino !== ctx.cuentas.find((c) => c.id === p.destinoId)?.moneda
+        ? { moneda_destino: p.monedaDestino }
+        : {}),
       tipo_cambio: tipoCambio,
       fecha: p.fecha,
       descripcion: p.descripcion,

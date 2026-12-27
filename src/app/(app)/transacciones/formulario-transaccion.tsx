@@ -4,9 +4,16 @@ import { useActionState, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { crearTransaccion, type EstadoTransaccion } from "./acciones";
-import { validarTransaccion } from "@/lib/validaciones";
-import { money, paraInputDateTime, simbolo } from "@/lib/formato";
-import type { Categoria, Cuenta, TipoTransaccion } from "@/lib/tipos";
+import { monedaDeLlegada, validarTransaccion } from "@/lib/validaciones";
+import { paraInputDateTime, simbolo, tipoCambioLegible } from "@/lib/formato";
+import {
+  MONEDAS_TARJETA,
+  otraMonedaTarjeta,
+  type Categoria,
+  type Cuenta,
+  type Moneda,
+  type TipoTransaccion,
+} from "@/lib/tipos";
 import type { DescripcionUsada } from "@/lib/datos";
 
 const ESTADO_INICIAL: EstadoTransaccion = {
@@ -52,7 +59,10 @@ export function FormularioTransaccion({
   const [destinoId, setDestinoId] = useState<number | null>(null);
   const [categoriaId, setCategoriaId] = useState<number | null>(null);
   const [monto, setMonto] = useState("");
-  const [tipoCambio, setTipoCambio] = useState("");
+  const [recibido, setRecibido] = useState("");
+  // Tarjeta bimoneda: moneda del consumo y deuda que se paga (null = la de la tarjeta / la que sale).
+  const [monedaConsumo, setMonedaConsumo] = useState<Moneda | null>(null);
+  const [monedaDeuda, setMonedaDeuda] = useState<Moneda | null>(null);
   const [fecha, setFecha] = useState(() => paraInputDateTime());
   const [descripcion, setDescripcion] = useState("");
   const [intentado, setIntentado] = useState(false);
@@ -60,11 +70,23 @@ export function FormularioTransaccion({
   const origen = activas.find((c) => c.id === cuentaId) ?? null;
   const destino = activas.find((c) => c.id === destinoId) ?? null;
   const esTransferencia = tipo === "transferencia";
-  const cruzaMonedas =
-    esTransferencia && !!origen && !!destino && origen.moneda !== destino.moneda;
+  const consumoEnTarjeta = tipo === "gasto" && origen?.tipo === "tarjeta_credito";
+  const monedaMonto: Moneda | null = consumoEnTarjeta
+    ? (monedaConsumo ?? origen.moneda)
+    : (origen?.moneda ?? null);
+  const pagoDeTarjeta = esTransferencia && destino?.tipo === "tarjeta_credito";
+  // Por defecto se paga la deuda en la moneda que sale (cuenta en dólares → deuda en dólares).
+  const deudaPagada: Moneda | null = pagoDeTarjeta
+    ? (monedaDeuda ??
+      (origen && MONEDAS_TARJETA.includes(origen.moneda) ? origen.moneda : destino.moneda))
+    : null;
+  const llegada = destino ? monedaDeLlegada(destino, deudaPagada) : null;
+  const cruzaMonedas = esTransferencia && !!origen && !!destino && origen.moneda !== llegada;
 
   const montoNum = monto.trim() === "" ? null : Number(monto);
-  const tcNum = tipoCambio.trim() === "" ? null : Number(tipoCambio);
+  const recibidoNum = recibido.trim() === "" ? null : Number(recibido);
+  // Se pide lo que llegó (o cuánto bajó la deuda) y de ahí sale el tipo de cambio.
+  const tcNum = montoNum && recibidoNum ? recibidoNum / montoNum : null;
 
   // Origen/destino válidos según el tipo: una tarjeta no puede originar
   // ingresos ni transferencias (las vistas de saldo no lo contemplan).
@@ -129,6 +151,8 @@ export function FormularioTransaccion({
       monto: montoNum,
       tipo_cambio: cruzaMonedas ? tcNum : null,
       fecha: fecha || null,
+      moneda: monedaMonto,
+      moneda_destino: deudaPagada,
     },
     activas,
   );
@@ -181,7 +205,9 @@ export function FormularioTransaccion({
         name="categoria_id"
         value={esTransferencia ? "" : (categoriaId ?? "")}
       />
-      <input type="hidden" name="tipo_cambio" value={cruzaMonedas ? tipoCambio : ""} />
+      <input type="hidden" name="tipo_cambio" value={cruzaMonedas && tcNum ? String(tcNum) : ""} />
+      <input type="hidden" name="moneda" value={monedaMonto ?? ""} />
+      <input type="hidden" name="moneda_destino" value={deudaPagada ?? ""} />
 
       <div className="grid grid-cols-3 gap-2">
         {TIPOS.map((t) => (
@@ -202,11 +228,11 @@ export function FormularioTransaccion({
 
       <div className="panel p-5">
         <label className="etiqueta" htmlFor="monto">
-          Monto {origen && <span className="text-tenue">· {origen.moneda}</span>}
+          Monto {monedaMonto && <span className="text-tenue">· {monedaMonto}</span>}
         </label>
         <div className="flex items-baseline gap-2">
           <span className="font-display text-2xl text-tenue">
-            {origen ? simbolo(origen.moneda) : ""}
+            {monedaMonto ? simbolo(monedaMonto) : ""}
           </span>
           <input
             id="monto"
@@ -242,6 +268,19 @@ export function FormularioTransaccion({
               </option>
             ))}
           </select>
+          {consumoEnTarjeta && (
+            <SelectorMoneda
+              etiqueta="Moneda del consumo"
+              opciones={[origen.moneda, otraMonedaTarjeta(origen.moneda)]}
+              valor={monedaMonto!}
+              onCambio={setMonedaConsumo}
+              nota={
+                monedaMonto !== origen.moneda
+                  ? `Se suma a la deuda en ${nombreMoneda(monedaMonto!)} de la tarjeta.`
+                  : null
+              }
+            />
+          )}
         </div>
 
         {esTransferencia && (
@@ -253,7 +292,10 @@ export function FormularioTransaccion({
               id="destino_select"
               className="campo"
               value={destinoId ?? ""}
-              onChange={(e) => setDestinoId(Number(e.target.value) || null)}
+              onChange={(e) => {
+                setDestinoId(Number(e.target.value) || null);
+                setMonedaDeuda(null);
+              }}
             >
               <option value="">Elige una cuenta…</option>
               {activas
@@ -265,34 +307,47 @@ export function FormularioTransaccion({
                   </option>
                 ))}
             </select>
-            {destino?.tipo === "tarjeta_credito" && (
-              <p className="mt-2 text-xs text-arena-osc">
-                Se registrará como pago de tarjeta: libera crédito disponible.
-              </p>
+            {pagoDeTarjeta && (
+              <SelectorMoneda
+                etiqueta="¿Qué deuda pagas?"
+                opciones={[destino.moneda, otraMonedaTarjeta(destino.moneda)]}
+                valor={deudaPagada!}
+                onCambio={setMonedaDeuda}
+                nota={
+                  deudaPagada === destino.moneda
+                    ? "Se registrará como pago de tarjeta: libera crédito disponible."
+                    : `Se registrará como pago de la deuda en ${nombreMoneda(deudaPagada!)}.`
+                }
+              />
             )}
           </div>
         )}
 
-        {cruzaMonedas && origen && destino && (
+        {cruzaMonedas && origen && destino && llegada && (
           <div>
-            <label className="etiqueta" htmlFor="tc">
-              Tipo de cambio ({origen.moneda} → {destino.moneda})
+            <label className="etiqueta" htmlFor="recibido">
+              {pagoDeTarjeta
+                ? `¿Cuánto bajó la deuda en ${nombreMoneda(llegada)}?`
+                : `¿Cuánto llegó a ${destino.nombre}?`}{" "}
+              <span className="text-tenue">· {llegada}</span>
             </label>
             <input
-              id="tc"
+              id="recibido"
               type="number"
-              step="0.0001"
+              step="0.01"
               min="0"
               inputMode="decimal"
-              value={tipoCambio}
-              onChange={(e) => setTipoCambio(e.target.value)}
-              placeholder="3.7500"
+              value={recibido}
+              onChange={(e) => setRecibido(e.target.value)}
+              placeholder="0.00"
               className="campo cifra"
             />
             <p className="mt-2 text-xs text-suave">
-              {montoNum && tcNum
-                ? `Se acreditarán ${money(montoNum * tcNum, destino.moneda)} en ${destino.nombre}.`
-                : "Cuántas unidades de la moneda destino recibes por cada unidad de la de origen."}
+              {tcNum
+                ? `Tipo de cambio: ${tipoCambioLegible(tcNum, origen.moneda, llegada)}`
+                : pagoDeTarjeta
+                  ? "Lo que figura como pagado en tu tarjeta. De ahí sale el tipo de cambio que te cobró el banco."
+                  : "Lo que se acreditó en la cuenta de destino. De ahí sale el tipo de cambio."}
             </p>
           </div>
         )}
@@ -381,5 +436,46 @@ export function FormularioTransaccion({
         </button>
       </div>
     </form>
+  );
+}
+
+function nombreMoneda(moneda: Moneda) {
+  return moneda === "USD" ? "dólares" : moneda === "PEN" ? "soles" : "euros";
+}
+
+/** Dos botones para elegir la moneda en una tarjeta bimoneda. */
+function SelectorMoneda({
+  etiqueta,
+  opciones,
+  valor,
+  onCambio,
+  nota,
+}: {
+  etiqueta: string;
+  opciones: Moneda[];
+  valor: Moneda;
+  onCambio: (m: Moneda) => void;
+  nota: string | null;
+}) {
+  return (
+    <div className="mt-3">
+      <p className="etiqueta">{etiqueta}</p>
+      <div className="grid grid-cols-2 gap-2">
+        {opciones.map((m) => (
+          <button
+            key={m}
+            type="button"
+            onClick={() => onCambio(m)}
+            aria-pressed={valor === m}
+            className={`rounded-xl border px-2 py-2.5 text-sm font-semibold transition ${
+              valor === m ? "opcion-activa" : "opcion"
+            }`}
+          >
+            {simbolo(m)} · {nombreMoneda(m).replace(/^./, (c) => c.toUpperCase())}
+          </button>
+        ))}
+      </div>
+      {nota && <p className="mt-2 text-xs text-suave">{nota}</p>}
+    </div>
   );
 }

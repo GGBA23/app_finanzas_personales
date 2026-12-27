@@ -33,7 +33,7 @@ export default async function DetalleTransaccion({ params }: PageProps<"/transac
     t.descripcion?.trim() ||
     t.categoria?.nombre ||
     (t.tipo === "transferencia" ? "Transferencia" : "Movimiento");
-  const monedaDestino = (t.cuenta_destino?.moneda ?? t.moneda) as Moneda;
+  const monedaDestino = (t.moneda_destino ?? t.cuenta_destino?.moneda ?? t.moneda) as Moneda;
 
   const filas: [string, React.ReactNode][] = [
     ["Tipo", tipo.etiqueta],
@@ -43,7 +43,10 @@ export default async function DetalleTransaccion({ params }: PageProps<"/transac
   if (t.tipo === "transferencia") {
     filas.push(["Hacia", t.cuenta_destino?.nombre ?? "—"]);
     if (t.tipo_cambio) {
-      filas.push(["Llegó", money(t.monto * t.tipo_cambio, monedaDestino)]);
+      filas.push([
+        t.cuenta_destino?.moneda !== monedaDestino ? "Bajó la deuda" : "Llegó",
+        money(t.monto * t.tipo_cambio, monedaDestino),
+      ]);
       filas.push(["Tipo de cambio", tipoCambioLegible(t.tipo_cambio, t.moneda, monedaDestino)]);
     }
   } else {

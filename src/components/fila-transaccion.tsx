@@ -56,8 +56,8 @@ export function FilaTransaccion({
         </p>
         {t.tipo === "transferencia" && t.tipo_cambio && (
           <p className="cifra text-xs text-tenue">
-            → {money(t.monto * t.tipo_cambio, (t.cuenta_destino?.moneda ?? t.moneda) as Moneda)} ·{" "}
-            {tipoCambioLegible(t.tipo_cambio, t.moneda, t.cuenta_destino?.moneda ?? t.moneda)}
+            → {money(t.monto * t.tipo_cambio, (t.moneda_destino ?? t.cuenta_destino?.moneda ?? t.moneda) as Moneda)} ·{" "}
+            {tipoCambioLegible(t.tipo_cambio, t.moneda, t.moneda_destino ?? t.cuenta_destino?.moneda ?? t.moneda)}
           </p>
         )}
       </div>

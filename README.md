@@ -66,7 +66,12 @@ sql/01-rls-y-vistas.sql     RLS + vistas security_invoker
   recalcula solo.
 - **No se consolidan monedas.** El resumen muestra un total por moneda, nunca
   una suma cruzada (regla 5).
-- **La moneda del movimiento la fija la cuenta de origen**, no el usuario.
+- **La moneda del movimiento la fija la cuenta de origen**, no el usuario. Excepción:
+  la tarjeta de crédito bimoneda (`sql/07-tarjeta-bimoneda.sql`). Como en el BCP, hay
+  una sola línea pero la deuda va por moneda: un consumo en dólares es deuda en dólares
+  y el pago elige qué deuda paga (desde soles, se indica cuánto bajó la deuda y de ahí
+  sale el tipo de cambio). El disponible descuenta solo la deuda en la moneda de la
+  tarjeta; la otra se muestra aparte, sin convertir.
 - **El exceso de crédito advierte, no bloquea** (regla 6.5): el gasto se
   registra y la app muestra el aviso al volver al historial.
 - **Las validaciones viven en `lib/validaciones.ts`** y corren dos veces: en el

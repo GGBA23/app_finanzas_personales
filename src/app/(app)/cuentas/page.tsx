@@ -30,6 +30,14 @@ export default async function PaginaCuentas() {
   const creditoPorId = new Map(
     creditos.map((c) => [c.cuenta_id, Number(c.credito_disponible)]),
   );
+  // Tarjeta bimoneda: la deuda en la otra moneda va aparte, sin convertir.
+  const notaDeuda = (id: number) => {
+    const c = creditos.find((x) => x.cuenta_id === id);
+    const otra = Number(c?.deuda_secundaria ?? 0);
+    if (!c?.moneda_secundaria || otra === 0) return null;
+    const nombre = c.moneda_secundaria === "USD" ? "dólares" : "soles";
+    return `Deuda en ${nombre}: ${saldo(otra, c.moneda_secundaria, oculto)}`;
+  };
 
   const activas = cuentas.filter((c) => c.activa);
   const archivadas = cuentas.filter((c) => !c.activa);
@@ -88,6 +96,7 @@ export default async function PaginaCuentas() {
                   oculto={oculto}
                   valor={creditoPorId.get(c.id) ?? Number(c.limite_credito ?? 0)}
                   etiquetaValor="Disponible"
+                  nota={notaDeuda(c.id)}
                 />
               ))}
             </Grupo>
@@ -143,12 +152,15 @@ function TarjetaCuenta({
   oculto,
   valor,
   etiquetaValor,
+  nota = null,
 }: {
   cuenta: Cuenta;
   numeros: Identificador[];
   oculto: boolean;
   valor: number | null;
   etiquetaValor: string;
+  /** Línea extra bajo el valor (deuda en la otra moneda de una tarjeta). */
+  nota?: string | null;
 }) {
   if (esCuentaBcp(cuenta, numeros)) {
     return (
@@ -164,6 +176,7 @@ function TarjetaCuenta({
             oculto={oculto}
             valor={valor}
             etiquetaValor={etiquetaValor}
+            nota={nota}
           />
         </Link>
         <BotonArchivar cuenta={cuenta} className="btn-fantasma mt-1 ml-auto flex text-xs" />
@@ -254,6 +267,7 @@ function TarjetaCuenta({
               </p>
             </>
           )}
+          {nota && <p className={`cifra mt-1 text-xs ${estilo.suave}`}>{nota}</p>}
         </div>
       )}
 

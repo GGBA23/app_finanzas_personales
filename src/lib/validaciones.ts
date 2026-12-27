@@ -1,4 +1,4 @@
-import type { Cuenta, TipoTransaccion } from "./tipos";
+import { MONEDAS_TARJETA, type Cuenta, type Moneda, type TipoTransaccion } from "./tipos.ts";
 
 export type EntradaTransaccion = {
   tipo: TipoTransaccion;
@@ -8,7 +8,22 @@ export type EntradaTransaccion = {
   monto: number | null;
   tipo_cambio: number | null;
   fecha: string | null;
+  /** Moneda del monto. Por defecto, la de la cuenta de origen. */
+  moneda?: Moneda | null;
+  /** Pago de tarjeta: moneda de la deuda que se paga. Por defecto, la de la tarjeta. */
+  moneda_destino?: Moneda | null;
 };
+
+/**
+ * Moneda en que llega una transferencia: la de la cuenta destino o, en un pago
+ * de tarjeta bimoneda, la de la deuda que se paga.
+ */
+export function monedaDeLlegada(
+  destino: Pick<Cuenta, "tipo" | "moneda">,
+  monedaDestino?: Moneda | null,
+): Moneda {
+  return destino.tipo === "tarjeta_credito" && monedaDestino ? monedaDestino : destino.moneda;
+}
 
 export type ResultadoValidacion = {
   errores: string[];
@@ -32,6 +47,28 @@ export function validarTransaccion(
 
   if (!origen) errores.push("Elige la cuenta de origen.");
 
+  // Regla 5: el monto va en la moneda de la cuenta. Excepción: la tarjeta de
+  // crédito bimoneda acepta consumos en soles y en dólares (migración 07).
+  const moneda = entrada.moneda ?? origen?.moneda;
+  if (origen && moneda && moneda !== origen.moneda) {
+    const bimoneda =
+      entrada.tipo === "gasto" &&
+      origen.tipo === "tarjeta_credito" &&
+      MONEDAS_TARJETA.includes(moneda);
+    if (!bimoneda) {
+      errores.push(
+        `El monto está en ${moneda}, pero ${origen.nombre} es una cuenta en ${origen.moneda}.`,
+      );
+    }
+  }
+  if (entrada.moneda_destino) {
+    if (entrada.tipo !== "transferencia" || destino?.tipo !== "tarjeta_credito") {
+      errores.push("Elegir qué deuda pagar solo aplica a un pago de tarjeta de crédito.");
+    } else if (!MONEDAS_TARJETA.includes(entrada.moneda_destino)) {
+      errores.push("La deuda de una tarjeta se paga en soles o en dólares.");
+    }
+  }
+
   // 6.1 — monto siempre positivo
   if (entrada.monto === null || Number.isNaN(entrada.monto)) {
     errores.push("Ingresa un monto.");
@@ -54,10 +91,13 @@ export function validarTransaccion(
       errores.push("Una transferencia no lleva categoría.");
     }
     // 6.4 — tipo de cambio obligatorio entre monedas distintas
-    if (origen && destino && origen.moneda !== destino.moneda) {
+    const llegada = destino ? monedaDeLlegada(destino, entrada.moneda_destino) : null;
+    if (origen && llegada && origen.moneda !== llegada) {
       if (!entrada.tipo_cambio || entrada.tipo_cambio <= 0) {
         errores.push(
-          `Transferencia de ${origen.moneda} a ${destino.moneda}: ingresa el tipo de cambio.`,
+          destino?.tipo === "tarjeta_credito"
+            ? `Pagas deuda en ${llegada} desde una cuenta en ${origen.moneda}: indica cuánto bajó la deuda.`
+            : `Transferencia de ${origen.moneda} a ${llegada}: indica cuánto llegó.`,
         );
       }
     } else if (entrada.tipo_cambio) {

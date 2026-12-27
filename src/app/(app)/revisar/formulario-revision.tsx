@@ -4,7 +4,8 @@ import { useActionState, useState } from "react";
 import { confirmarEvento, descartarEvento, type EstadoRevision } from "./acciones";
 import { money, fechaLarga, tipoCambioLegible } from "@/lib/formato";
 import type { DatosCorreo } from "@/lib/correos/parser";
-import type { Categoria, Cuenta, Moneda, TipoTransaccion } from "@/lib/tipos";
+import { monedaDeLlegada } from "@/lib/validaciones";
+import { MONEDAS_TARJETA, type Categoria, type Cuenta, type Moneda, type TipoTransaccion } from "@/lib/tipos";
 
 const enMinuscula = (t: string) => t.charAt(0).toLowerCase() + t.slice(1);
 
@@ -63,7 +64,14 @@ export function FormularioRevision({
   );
   const origen = activas.find((c) => c.id === cuentaId);
   const destino = activas.find((c) => c.id === destinoId);
-  const cruzaMonedas = tipo === "transferencia" && origen && destino && origen.moneda !== destino.moneda;
+  // Pago de tarjeta: se paga la deuda en la moneda que sale (igual que en el servidor).
+  const monedaPago = datos.moneda as Moneda;
+  const llegada = destino
+    ? monedaDeLlegada(destino, MONEDAS_TARJETA.includes(monedaPago) ? monedaPago : null)
+    : null;
+  const cruzaMonedas = tipo === "transferencia" && origen && destino && origen.moneda !== llegada;
+  const deudaEnOtraMoneda =
+    tipo === "gasto" && origen?.tipo === "tarjeta_credito" && origen.moneda !== datos.moneda;
   const puedeElegirTipo = datos.formato === "transferencia_terceros";
 
   if (estado.ok) {
@@ -190,7 +198,7 @@ export function FormularioRevision({
         {cruzaMonedas && (
           <div>
             <label className="etiqueta" htmlFor={`recibido-${eventoId}`}>
-              ¿Cuánto llegó a {destino!.nombre}? ({destino!.moneda})
+              ¿Cuánto llegó a {destino!.nombre}? ({llegada})
             </label>
             <input
               id={`recibido-${eventoId}`}
@@ -207,10 +215,16 @@ export function FormularioRevision({
             {Number(recibido) > 0 && (
               <p className="cifra mt-1.5 text-xs text-suave">
                 Tipo de cambio:{" "}
-                {tipoCambioLegible(Number(recibido) / datos.monto, origen!.moneda, destino!.moneda)}
+                {tipoCambioLegible(Number(recibido) / datos.monto, origen!.moneda, llegada!)}
               </p>
             )}
           </div>
+        )}
+
+        {deudaEnOtraMoneda && (
+          <p className="text-xs text-suave">
+            Se suma a la deuda en {datos.moneda === "USD" ? "dólares" : "soles"} de {origen!.nombre}.
+          </p>
         )}
 
         {tipo === "gasto" && (
