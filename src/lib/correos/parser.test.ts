@@ -273,3 +273,11 @@ test("pago de servicio desde una cuenta", () => {
   assert.ok(r.ok, !r.ok ? r.motivo : "");
   assert.deepEqual(r.datos.origen, { tipo: "cuenta", digitos: "7310", nombre: null, moneda: "PEN" });
 });
+
+test("la solicitud de estado de cuenta es un aviso sin movimiento", () => {
+  assert.ok(
+    esAvisoSinMovimiento(
+      "Hola CLIENTE, Solicitaste el Estado de Cuenta de tu Tarjeta Visa. A continuación, te brindamos los detalles",
+    ),
+  );
+});

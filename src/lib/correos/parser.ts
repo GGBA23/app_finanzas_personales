@@ -189,16 +189,20 @@ export function leerMonto(
 const MESES: Record<string, number> = {
   enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7,
   agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12,
+  // Abreviados ("27 Dic, 2026", pago de servicio en Yape).
+  ene: 1, feb: 2, mar: 3, abr: 4, may: 5, jun: 6, jul: 7, ago: 8, sep: 9, set: 9, oct: 10,
+  nov: 11, dic: 12,
 };
 
 /**
  * "12 de diciembre de 2026 - 02:33 PM" → "2026-12-12T14:33:00-05:00" (hora de Lima).
- * También sin "de" ("15 diciembre 2026 - 10:45 a. m.", correos de Yape).
+ * También sin "de" ("15 diciembre 2026 - 10:45 a. m.", correos de Yape) y con el mes
+ * abreviado ("27 Dic, 2026 - 10:00 am").
  */
 export function leerFecha(valor: string | undefined): string | null {
   if (!valor) return null;
   const m = normalizar(valor).match(
-    /(\d{1,2})\s+(?:de\s+)?([a-z]+)\s+(?:de\s+)?(\d{4})\D+(\d{1,2}):(\d{2})\s*(a\.?\s?m\.?|p\.?\s?m\.?)?/,
+    /(\d{1,2})\s+(?:de\s+)?([a-z]+)\.?,?\s+(?:de\s+)?(\d{4})\D+(\d{1,2}):(\d{2})\s*(a\.?\s?m\.?|p\.?\s?m\.?)?/,
   );
   if (!m) return null;
   const mes = MESES[m[2]];
@@ -409,5 +413,7 @@ export function montoProbable(texto: string): { monto: number; moneda: MonedaCor
 
 /** Avisos del BCP que no mueven dinero: se ignoran sin pasar por "Por revisar". */
 export function esAvisoSinMovimiento(texto: string): boolean {
-  return /Constancia de Favorito|contacto favorito .* fue (creado|eliminado)/i.test(colapsar(texto));
+  return /Constancia de Favorito|contacto favorito .* fue (creado|eliminado)|Solicitaste el Estado de Cuenta/i.test(
+    colapsar(texto),
+  );
 }

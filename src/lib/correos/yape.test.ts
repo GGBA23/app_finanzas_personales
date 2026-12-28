@@ -59,3 +59,48 @@ test("otros correos de Yape no son yapeos", () => {
   const r = leerCorreoYape("Cambia dólares o soles en Yape las 24 horas del día");
   assert.equal(r.ok, false);
 });
+
+/** "Tu yapeo de servicio ha sido confirmado" (datos inventados). */
+function correoServicio() {
+  const filas: [string, string][] = [
+    ["Yapero(a)", "CLIENTE EJEMPLO"],
+    ["N&uacute;mero de celular", "*** *** 123"],
+    ["Fecha y hora", "27 Dic, 2026 - 10:00 am"],
+    ["N&ordm; de operaci&oacute;n Yape", "01234567"],
+  ];
+  const servicio: [string, string][] = [
+    ["Empresa", "Metropolitano y Corredores"],
+    ["Servicio", "Recarga de Tarjetas"],
+    ["C&oacute;digo de usuario", "1234567890"],
+    ["Titular del servicio", "Tarj. General Anonimo"],
+  ];
+  const tabla = (f: [string, string][]) =>
+    f.map(([e, v]) => `<tr><td>${e}</td><td><b>${v}</b></td></tr>`).join("\n");
+  return `<html><body><table>
+    <tr><td>Hola, CLIENTE</td></tr>
+    <tr><td><h1>&iexcl;Tu pago fue realizado!</h1></td></tr>
+    <tr><td>Te recordamos los principales datos:</td></tr>
+    <tr><td>Monto pagado</td></tr>
+    <tr><td><span>S/</span> <span>15.00</span></td></tr>
+    ${tabla(filas)}
+    <tr><td>Detalle del servicio</td></tr>
+    ${tabla(servicio)}
+    <tr><td>ID DE VENTA: 000000000000000000001</td></tr>
+    </table></body></html>`;
+}
+
+test("pago de servicio con Yape", () => {
+  const r = leerCorreoYape(htmlATexto(correoServicio()));
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.deepEqual(r.datos, {
+    formato: "pago_servicio",
+    operacion: "Pago de servicio: Recarga de Tarjetas",
+    monto: 15,
+    moneda: "PEN",
+    fecha: "2026-12-27T10:00:00-05:00",
+    numeroOperacion: "01234567",
+    origen: { tipo: "yape", digitos: "123", nombre: null, moneda: null },
+    destino: null,
+    contraparte: "Metropolitano y Corredores",
+  });
+});
