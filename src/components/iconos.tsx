@@ -52,6 +52,15 @@ export function IconoMovimientos({ className = base }: Props) {
   );
 }
 
+export function IconoEditar({ className = base }: Props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+      <path d="M4 20h4L18.5 9.5a2.1 2.1 0 0 0-4-4L4 16v4Z" />
+      <path d="m13.5 6.5 4 4" />
+    </svg>
+  );
+}
+
 export function IconoMas({ className = base }: Props) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>

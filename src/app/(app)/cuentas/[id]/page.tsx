@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   obtenerCreditos,
@@ -18,6 +19,7 @@ import {
 } from "@/lib/tipos";
 import { eliminarIdentificador } from "../acciones";
 import { EnlaceVolver } from "@/components/enlace-volver";
+import { IconoEditar } from "@/components/iconos";
 import { GuardarTarjetas } from "./guardar-tarjetas";
 import { SelectorTarjeta } from "../selector-tarjeta";
 import { AgregarNumero } from "./agregar-numero";
@@ -55,7 +57,13 @@ export default async function DetalleCuenta({ params }: PageProps<"/cuentas/[id]
     <>
       <header className="mb-7">
         <EnlaceVolver href="/cuentas">Cuentas</EnlaceVolver>
-        <h1 className="mt-1 text-3xl">{cuenta.nombre}</h1>
+        <div className="mt-1 flex items-start justify-between gap-3">
+          <h1 className="text-3xl">{cuenta.nombre}</h1>
+          <Link href={`/cuentas/${cuenta.id}/editar`} className="btn-secundario shrink-0 text-sm">
+            <IconoEditar className="h-4 w-4" />
+            Editar
+          </Link>
+        </div>
         <p className="mt-1 text-sm text-suave">
           {ETIQUETA_TIPO_CUENTA[cuenta.tipo]} · {cuenta.moneda}
           {nombreBanco && ` · ${nombreBanco}`}

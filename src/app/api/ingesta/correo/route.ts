@@ -58,7 +58,7 @@ export async function POST(request: Request) {
   const texto = (html ? htmlATexto(html) : textoPlano.replace(/\s+/g, " ").trim()).slice(0, 20000);
   const lectura = leerCorreo(esYape ? "Yape" : "BCP", texto);
   // Yape también manda promociones: si no parece un aviso de yapeo, se ignora sin guardarlo.
-  if (esYape && !lectura.ok && !/monto de yapeo/i.test(texto)) {
+  if (esYape && !lectura.ok && !/monto de yapeo|monto pagado/i.test(texto)) {
     return respuesta(422, { error: lectura.motivo });
   }
   // Avisos del BCP sin dinero de por medio (contacto favorito): tampoco se guardan.

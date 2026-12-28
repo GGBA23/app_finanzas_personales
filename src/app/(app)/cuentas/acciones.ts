@@ -324,3 +324,49 @@ export async function guardarTarjetas(
   revalidatePath("/cuentas");
   return { error: null, guardado: true };
 }
+
+/**
+ * Edita lo que se puede cambiar sin tocar el historial: nombre y, en una
+ * tarjeta, límite de crédito y días de corte y de pago. Tipo, moneda y saldo
+ * inicial no se editan: cambiarían el sentido de los movimientos ya registrados.
+ */
+export async function editarCuenta(
+  _previo: EstadoCuenta,
+  formData: FormData,
+): Promise<EstadoCuenta> {
+  const id = Number(formData.get("cuenta_id"));
+  const nombre = String(formData.get("nombre") ?? "").trim();
+  if (!Number.isInteger(id)) return { error: "La cuenta no existe." };
+  if (!nombre) return { error: "Ponle un nombre a la cuenta." };
+
+  const supabase = await createClient();
+  const { data: cuenta } = await supabase.from("cuentas").select("id, tipo").eq("id", id).maybeSingle();
+  if (!cuenta) return { error: "La cuenta no existe." };
+
+  const cambios: Record<string, string | number | null> = { nombre };
+  if (cuenta.tipo === "tarjeta_credito") {
+    const limite = numeroOpcional(formData.get("limite_credito"));
+    if (!limite || limite <= 0) {
+      return { error: "Una tarjeta de crédito necesita un límite de crédito mayor a cero." };
+    }
+    cambios.limite_credito = limite;
+    for (const [campo, etiqueta] of [
+      ["fecha_corte", "fecha de corte"],
+      ["fecha_pago", "fecha de pago"],
+    ] as const) {
+      const valor = numeroOpcional(formData.get(campo));
+      if (valor !== null && (valor < 1 || valor > 31 || !Number.isInteger(valor))) {
+        return { error: `La ${etiqueta} debe ser un día del mes entre 1 y 31.` };
+      }
+      cambios[campo] = valor;
+    }
+  }
+
+  const { error } = await supabase.from("cuentas").update(cambios).eq("id", id);
+  if (error) return { error: `No se pudo guardar: ${error.message}` };
+
+  revalidatePath("/");
+  revalidatePath("/cuentas");
+  revalidatePath(`/cuentas/${id}`);
+  redirect(`/cuentas/${id}`);
+}
