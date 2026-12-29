@@ -133,6 +133,39 @@ export function validarTransaccion(
   return { errores, advertencias };
 }
 
+export type EntradaCuotas = {
+  descripcion: string;
+  categoria_id: number | null;
+  moneda: Moneda;
+  monto_cuota: number;
+  cuotas: number;
+  /** Mes en que se factura la primera cuota, "2026-12". */
+  mes: string;
+};
+
+/** Compra en cuotas: solo en tarjetas, en soles o dólares (como la deuda bimoneda). */
+export function validarCompraCuotas(e: EntradaCuotas, cuenta: Pick<Cuenta, "tipo" | "moneda">) {
+  const errores: string[] = [];
+  if (cuenta.tipo !== "tarjeta_credito") {
+    errores.push("Las cuotas solo aplican a una tarjeta de crédito.");
+  }
+  if (!e.descripcion) errores.push("Escribe qué compraste.");
+  if (!e.categoria_id) errores.push("Elige una categoría.");
+  if (e.moneda !== cuenta.moneda && !MONEDAS_TARJETA.includes(e.moneda)) {
+    errores.push("Las cuotas van en soles o en dólares.");
+  }
+  if (!(e.monto_cuota > 0) || !Number.isFinite(e.monto_cuota)) {
+    errores.push("El monto de la cuota debe ser mayor a cero.");
+  }
+  if (!Number.isInteger(e.cuotas) || e.cuotas < 1 || e.cuotas > 60) {
+    errores.push("El número de cuotas debe estar entre 1 y 60.");
+  }
+  if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.mes)) {
+    errores.push("Elige en qué pago te cobran la primera cuota.");
+  }
+  return errores;
+}
+
 /** Regla 6.5: se advierte, nunca se bloquea. */
 export function advertenciaCredito(
   monto: number,

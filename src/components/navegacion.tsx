@@ -38,7 +38,7 @@ function Contador({ n }: { n: number }) {
     <span
       key={llegadas}
       className={`cifra min-w-5 rounded-full bg-coral px-1.5 text-center text-[11px] font-bold leading-5 text-coral-osc ${
-        llegadas > 0 ? "md:motion-safe:animate-rebote" : ""
+        llegadas > 0 ? "md:animate-rebote" : ""
       }`}
     >
       {n > 99 ? "99+" : n}
@@ -93,7 +93,7 @@ export function NavLateral({ pendientes = 0 }: { pendientes?: number }) {
       {indice >= 0 && (
         <span
           aria-hidden
-          className="absolute inset-x-0 top-0 h-10 rounded-full bg-marino transition-transform duration-420 ease-resorte motion-reduce:transition-none"
+          className="absolute inset-x-0 top-0 h-10 rounded-full bg-marino transition-transform duration-420 ease-resorte"
           // Alto de la fila (2.5rem) más la separación (0.25rem).
           style={{ transform: `translateY(${indice * 2.75}rem)` }}
         />

@@ -72,6 +72,11 @@ sql/01-rls-y-vistas.sql     RLS + vistas security_invoker
   y el pago elige qué deuda paga (desde soles, se indica cuánto bajó la deuda y de ahí
   sale el tipo de cambio). El disponible descuenta solo la deuda en la moneda de la
   tarjeta; la otra se muestra aparte, sin convertir.
+- **Una compra en cuotas suma toda su deuda, pero es gasto cuota por cuota**
+  (`sql/08-cuotas-y-saldo-anterior.sql`): cada una en el cierre en que se factura. Las
+  cuotas no son movimientos; se calculan desde `compras_cuotas`. Si la compra ya estaba
+  registrada, se pasa a cuotas desde su detalle y deja de contar completa.
+- **El saldo anterior de una tarjeta es deuda, no gasto**: se edita en la cuenta.
 - **El exceso de crédito advierte, no bloquea** (regla 6.5): el gasto se
   registra y la app muestra el aviso al volver al historial.
 - **Las validaciones viven en `lib/validaciones.ts`** y corren dos veces: en el

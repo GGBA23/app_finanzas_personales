@@ -34,10 +34,10 @@ export function BarraLateral({
   return (
     <aside
       data-contraida={contraida || undefined}
-      className="group/barra sticky top-0 z-30 hidden h-dvh w-64 shrink-0 flex-col px-4 py-6 shadow-[1px_0_0] shadow-marino/10 transition-[width] duration-300 ease-out data-contraida:w-20 motion-reduce:transition-none md:flex"
+      className="group/barra sticky top-0 z-30 hidden h-dvh w-64 shrink-0 flex-col px-4 py-6 shadow-[1px_0_0] shadow-marino/10 transition-[width] duration-300 ease-out data-contraida:w-20 md:flex"
     >
       {/* Contraída, el botón baja debajo del logo y el margen le hace lugar. */}
-      <div className="relative mb-8 transition-[margin] duration-300 ease-out group-data-contraida/barra:mb-16 motion-reduce:transition-none">
+      <div className="relative mb-8 transition-[margin] duration-300 ease-out group-data-contraida/barra:mb-16">
         <Link
           href="/"
           aria-label="Finanzas"
@@ -53,7 +53,7 @@ export function BarraLateral({
           onClick={alternar}
           aria-label={accion}
           title={contraida ? undefined : accion}
-          className="group/item absolute -top-1 right-1 flex h-10 w-10 items-center justify-center rounded-full text-suave transition-[top,background-color,color] duration-300 ease-out group-data-contraida/barra:top-11 hover:bg-marino/5 hover:text-marino motion-reduce:transition-none"
+          className="group/item absolute -top-1 right-1 flex h-10 w-10 items-center justify-center rounded-full text-suave transition-[top,background-color,color] duration-300 ease-out group-data-contraida/barra:top-11 hover:bg-marino/5 hover:text-marino"
         >
           <IconoPanel />
           <Globo>{accion}</Globo>
@@ -66,7 +66,7 @@ export function BarraLateral({
         href="/transacciones/nueva"
         className="group/item btn-acento relative mt-6 h-11 w-full justify-start gap-3 px-3.5 py-0 text-sm"
       >
-        <IconoMas className="h-5 w-5 shrink-0 transition-transform duration-350 ease-resorte group-hover/item:rotate-90 motion-reduce:transition-none" />
+        <IconoMas className="h-5 w-5 shrink-0 transition-transform duration-350 ease-resorte group-hover/item:rotate-90" />
         <Rotulo>Registrar</Rotulo>
       </Link>
 
@@ -79,7 +79,7 @@ export function BarraLateral({
             type="submit"
             className="group/item btn-fantasma relative h-10 w-full justify-start gap-3 px-3.5"
           >
-            <IconoSalir className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover/item:-translate-x-0.5 motion-reduce:transition-none" />
+            <IconoSalir className="h-5 w-5 shrink-0 transition-transform duration-200 group-hover/item:-translate-x-0.5" />
             <Rotulo>Cerrar sesión</Rotulo>
           </button>
         </form>

@@ -3,6 +3,7 @@ import type { PostgrestError } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import type {
   Categoria,
+  CompraCuotas,
   CreditoDisponible,
   Cuenta,
   EventoEntrada,
@@ -11,6 +12,8 @@ import type {
   SaldoCuenta,
   Transaccion,
 } from "./tipos";
+import type { Movimiento } from "./metricas";
+import { patronBusqueda } from "./busqueda";
 
 /**
  * Error al leer datos. Si es porque la sesión se perdió (token vencido que no
@@ -85,6 +88,8 @@ export type FiltrosTransacciones = {
   cuentaId?: number;
   categoriaId?: number;
   tipo?: string;
+  /** Parte del nombre con que se muestra el movimiento. */
+  buscar?: string;
   desde?: string;
   hasta?: string;
   pagina?: number;
@@ -121,6 +126,24 @@ export async function obtenerTransacciones(filtros: FiltrosTransacciones = {}) {
       `cuenta_id.eq.${filtros.cuentaId},cuenta_destino_id.eq.${filtros.cuentaId}`,
     );
   }
+  const patron = filtros.buscar ? patronBusqueda(filtros.buscar) : null;
+  if (patron) {
+    // Sin descripción, el nombre que se ve es el de la categoría o "Transferencia"
+    const { data: categorias } = await supabase
+      .from("categorias")
+      .select("id")
+      .filter("nombre", "imatch", patron);
+    const sinNombre = "or(descripcion.is.null,descripcion.eq.)";
+    const condiciones = [`descripcion.imatch."${patron}"`];
+    if (categorias?.length) {
+      const ids = categorias.map((c) => c.id).join(",");
+      condiciones.push(`and(${sinNombre},categoria_id.in.(${ids}))`);
+    }
+    if (new RegExp(patron, "i").test("Transferencia")) {
+      condiciones.push(`and(${sinNombre},categoria_id.is.null,tipo.eq.transferencia)`);
+    }
+    consulta = consulta.or(condiciones.join(","));
+  }
   if (filtros.categoriaId) consulta = consulta.eq("categoria_id", filtros.categoriaId);
   if (filtros.tipo) consulta = consulta.eq("tipo", filtros.tipo);
   if (filtros.desde) consulta = consulta.gte("fecha", filtros.desde);
@@ -135,6 +158,49 @@ export async function obtenerTransacciones(filtros: FiltrosTransacciones = {}) {
     pagina,
     porPagina,
   };
+}
+
+/** Movimientos desde un instante, solo con lo que necesitan las métricas del Resumen. */
+export async function obtenerMovimientosDesde(desde: Date): Promise<Movimiento[]> {
+  const supabase = await createClient();
+  const POR_LOTE = 1000; // tope de filas por consulta de Supabase
+  const filas: Movimiento[] = [];
+  for (;;) {
+    const { data, error } = await supabase
+      .from("transacciones")
+      // "*" y no una lista: moneda_destino falta si la migración 07 no se ejecutó.
+      .select("*")
+      .gte("fecha", desde.toISOString())
+      .order("id")
+      .range(filas.length, filas.length + POR_LOTE - 1);
+    if (error) fallaDeLectura(error, "los movimientos");
+    filas.push(...((data ?? []) as Movimiento[]));
+    if (!data || data.length < POR_LOTE) return filas;
+  }
+}
+
+/** Compras en cuotas, las más recientes primero; null si falta la migración 08. */
+export async function obtenerComprasCuotas(cuentaId?: number): Promise<CompraCuotas[] | null> {
+  const supabase = await createClient();
+  let consulta = supabase.from("compras_cuotas").select("*").order("id", { ascending: false });
+  if (cuentaId) consulta = consulta.eq("cuenta_id", cuentaId);
+  const { data, error } = await consulta;
+  if (error?.code === "PGRST205" || error?.code === "42P01") return null; // la tabla no existe
+  if (error) fallaDeLectura(error, "las compras en cuotas");
+  return (data ?? []) as CompraCuotas[];
+}
+
+/** Fecha del primer movimiento registrado; null si no hay ninguno. */
+export async function obtenerPrimeraFecha(): Promise<string | null> {
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("transacciones")
+    .select("fecha")
+    .order("fecha")
+    .limit(1)
+    .maybeSingle();
+  if (error) fallaDeLectura(error, "los movimientos");
+  return data?.fecha ?? null;
 }
 
 export type TransaccionDetalle = TransaccionConRelaciones & {

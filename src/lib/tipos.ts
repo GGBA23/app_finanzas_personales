@@ -5,6 +5,12 @@ export type TipoCategoria = "ingreso" | "gasto";
 
 export const MONEDAS: Moneda[] = ["PEN", "USD", "EUR"];
 
+export const EN_MONEDA: Record<Moneda, string> = {
+  PEN: "en soles",
+  USD: "en dólares",
+  EUR: "en euros",
+};
+
 export const TIPOS_CUENTA: { valor: TipoCuenta; etiqueta: string }[] = [
   { valor: "debito", etiqueta: "Débito" },
   { valor: "efectivo", etiqueta: "Efectivo" },
@@ -42,6 +48,26 @@ export type Cuenta = {
   limite_credito: number | null;
   fecha_corte: number | null;
   fecha_pago: number | null;
+  /** Tarjeta: deuda sin cuotas previa a la app, en su moneda y en la otra. Ausentes sin la migración 08. */
+  deuda_anterior?: number;
+  deuda_anterior_secundaria?: number;
+  creado_en: string;
+};
+
+/** Compra en cuotas con tarjeta de crédito (migración 08). */
+export type CompraCuotas = {
+  id: number;
+  cuenta_id: number;
+  /** Gasto ya registrado por el total, al que las cuotas reemplazan. */
+  transaccion_id: number | null;
+  categoria_id: number | null;
+  descripcion: string;
+  moneda: Moneda;
+  monto_cuota: number;
+  /** Cuotas que faltaban cobrar al registrarla. */
+  cuotas: number;
+  /** Mes en que se factura la primera de ellas, "2026-12-01". */
+  primera_cuota: string;
   creado_en: string;
 };
 
@@ -239,6 +265,11 @@ export type Identificador = {
   categoria?: CategoriaTarjeta | null;
   programa?: ProgramaTarjeta | null;
 };
+
+/** Red de la tarjeta de crédito de una cuenta, según su número asociado. */
+export function redDeTarjeta(identificadores: Identificador[], cuentaId: number) {
+  return identificadores.find((i) => i.cuenta_id === cuentaId && i.tipo === "tarjeta_credito")?.red;
+}
 
 export type ReglaCategoria = {
   id: number;

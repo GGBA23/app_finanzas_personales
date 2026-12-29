@@ -1,5 +1,6 @@
+import Link from "next/link";
 import { notFound } from "next/navigation";
-import { obtenerTransaccion } from "@/lib/datos";
+import { obtenerComprasCuotas, obtenerTransaccion } from "@/lib/datos";
 import { fechaLarga, money, tipoCambioLegible } from "@/lib/formato";
 import type { Moneda } from "@/lib/tipos";
 import { EnlaceVolver } from "@/components/enlace-volver";
@@ -28,6 +29,10 @@ export default async function DetalleTransaccion({ params }: PageProps<"/transac
   const t = await obtenerTransaccion(transaccionId);
   if (!t) notFound();
 
+  const conTarjeta = t.tipo === "gasto" && t.cuenta?.tipo === "tarjeta_credito";
+  const compras = conTarjeta ? await obtenerComprasCuotas(t.cuenta_id) : null;
+  const enCuotas = compras?.find((c) => c.transaccion_id === t.id);
+
   const tipo = TIPO[t.tipo];
   const titulo =
     t.descripcion?.trim() ||
@@ -51,6 +56,18 @@ export default async function DetalleTransaccion({ params }: PageProps<"/transac
     }
   } else {
     filas.push(["Categoría", t.categoria?.nombre ?? "—"]);
+  }
+  if (enCuotas) {
+    filas.push([
+      "En cuotas",
+      <Link
+        key="cuotas"
+        href={`/cuentas/${t.cuenta_id}`}
+        className="text-turquesa-osc hover:underline"
+      >
+        {enCuotas.cuotas} de {money(Number(enCuotas.monto_cuota), enCuotas.moneda)}
+      </Link>,
+    ]);
   }
   filas.push(["Descripción", t.descripcion?.trim() || "—"]);
   filas.push(["Origen", ORIGEN[t.origen_registro] ?? t.origen_registro]);
@@ -83,6 +100,15 @@ export default async function DetalleTransaccion({ params }: PageProps<"/transac
           </div>
         ))}
       </dl>
+
+      {compras && !enCuotas && (
+        <Link
+          href={`/cuentas/${t.cuenta_id}/cuotas/nueva?movimiento=${t.id}`}
+          className="btn-secundario mt-4 w-full text-sm"
+        >
+          Pasar a cuotas
+        </Link>
+      )}
 
       <div className="mt-6 flex items-center justify-end gap-2 text-sm text-suave">
         Eliminar movimiento

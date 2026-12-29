@@ -215,6 +215,7 @@ export async function alternarActiva(formData: FormData) {
   const supabase = await createClient();
   await supabase.from("cuentas").update({ activa: !activa }).eq("id", id);
 
+  revalidatePath(`/cuentas/${id}`);
   revalidatePath("/cuentas");
   revalidatePath("/");
 }
@@ -327,7 +328,7 @@ export async function guardarTarjetas(
 
 /**
  * Edita lo que se puede cambiar sin tocar el historial: nombre y, en una
- * tarjeta, límite de crédito y días de corte y de pago. Tipo, moneda y saldo
+ * tarjeta, límite de crédito, días de corte y de pago, y saldo anterior. Tipo, moneda y saldo
  * inicial no se editan: cambiarían el sentido de los movimientos ya registrados.
  */
 export async function editarCuenta(
@@ -358,6 +359,13 @@ export async function editarCuenta(
       if (valor !== null && (valor < 1 || valor > 31 || !Number.isInteger(valor))) {
         return { error: `La ${etiqueta} debe ser un día del mes entre 1 y 31.` };
       }
+      cambios[campo] = valor;
+    }
+    // Solo llegan si la migración 08 ya se ejecutó (el formulario los muestra entonces).
+    for (const campo of ["deuda_anterior", "deuda_anterior_secundaria"]) {
+      if (!formData.has(campo)) continue;
+      const valor = numeroOpcional(formData.get(campo)) ?? 0;
+      if (valor < 0) return { error: "El saldo anterior no puede ser negativo." };
       cambios[campo] = valor;
     }
   }

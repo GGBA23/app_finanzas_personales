@@ -46,6 +46,13 @@ export function fechaCorta(iso: string) {
   }).format(new Date(iso));
 }
 
+/** Un día sin hora ("2027-01-20"), con el formato pedido. */
+export function fechaDia(dia: string, opciones: Intl.DateTimeFormatOptions) {
+  return new Intl.DateTimeFormat("es-PE", { timeZone: "UTC", ...opciones }).format(
+    new Date(`${dia}T12:00:00Z`),
+  );
+}
+
 export function fechaLarga(iso: string) {
   return new Intl.DateTimeFormat("es-PE", {
     timeZone: ZONA_HORARIA,
