@@ -3,11 +3,18 @@
 import { useActionState } from "react";
 import Link from "next/link";
 import { editarCuenta, type EstadoCuenta } from "../../acciones";
-import type { Cuenta } from "@/lib/tipos";
+import { otraMonedaTarjeta, type Cuenta } from "@/lib/tipos";
 
 const inicial: EstadoCuenta = { error: null };
 
-export function FormularioEditar({ cuenta }: { cuenta: Cuenta }) {
+export function FormularioEditar({
+  cuenta,
+  deudaHoy,
+}: {
+  cuenta: Cuenta;
+  /** Deuda que calcula la app hoy, ya con formato; null si no aplica. */
+  deudaHoy: string | null;
+}) {
   const [estado, accion, enviando] = useActionState(editarCuenta, inicial);
   const esTarjeta = cuenta.tipo === "tarjeta_credito";
 
@@ -91,6 +98,54 @@ export function FormularioEditar({ cuenta }: { cuenta: Cuenta }) {
               />
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Sin la migración 08 la columna no existe y no hay dónde guardarlo */}
+      {esTarjeta && cuenta.deuda_anterior !== undefined && (
+        <div className="panel space-y-4 p-5">
+          <div>
+            <h2 className="text-lg">Saldo anterior</h2>
+            <p className="mt-1 text-sm text-suave">
+              Lo que ya debías antes de tu primer movimiento en la app. Suma a tu deuda, pero no
+              cuenta como gasto. No incluyas compras en cuotas: van aparte, en la tarjeta.
+            </p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            {(
+              [
+                ["deuda_anterior", cuenta.moneda, cuenta.deuda_anterior],
+                [
+                  "deuda_anterior_secundaria",
+                  otraMonedaTarjeta(cuenta.moneda),
+                  cuenta.deuda_anterior_secundaria,
+                ],
+              ] as const
+            ).map(([campo, moneda, valor]) => (
+              <div key={campo}>
+                <label className="etiqueta" htmlFor={campo}>
+                  En {moneda === "USD" ? "dólares" : moneda === "EUR" ? "euros" : "soles"}
+                </label>
+                <input
+                  id={campo}
+                  name={campo}
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  inputMode="decimal"
+                  defaultValue={Number(valor) || ""}
+                  placeholder="0.00"
+                  className="campo cifra"
+                />
+              </div>
+            ))}
+          </div>
+          {deudaHoy && (
+            <p className="text-xs text-tenue">
+              Hoy la app calcula una deuda total de {deudaHoy}. Agrega primero tus cuotas; si tu
+              banco indica más, suma aquí la diferencia.
+            </p>
+          )}
         </div>
       )}
 

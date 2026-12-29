@@ -261,7 +261,7 @@ export function FormularioTransaccion({
             value={cuentaId ?? ""}
             onChange={(e) => setCuentaId(Number(e.target.value) || null)}
           >
-            <option value="">Elige una cuenta…</option>
+            <option value="" hidden>Elige una cuenta…</option>
             {cuentasOrigen.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nombre} ({c.moneda})
@@ -297,7 +297,7 @@ export function FormularioTransaccion({
                 setMonedaDeuda(null);
               }}
             >
-              <option value="">Elige una cuenta…</option>
+              <option value="" hidden>Elige una cuenta…</option>
               {activas
                 .filter((c) => c.id !== cuentaId)
                 .map((c) => (
@@ -363,7 +363,7 @@ export function FormularioTransaccion({
               value={categoriaId ?? ""}
               onChange={(e) => setCategoriaId(Number(e.target.value) || null)}
             >
-              <option value="">Elige una categoría…</option>
+              <option value="" hidden>Elige una categoría…</option>
               {categoriasDelTipo.map((c) => (
                 <option key={c.id} value={c.id}>
                   {c.nombre}

@@ -52,7 +52,8 @@ export default async function LayoutApp({ children }: LayoutProps<"/">) {
           </form>
         </header>
 
-        <main className="mx-auto w-full max-w-5xl flex-1 px-4 pt-2 pb-28 md:px-8 md:py-8">
+        {/* Las páginas marcadas con data-ancho (Resumen) usan todo el ancho de la pantalla */}
+        <main className="mx-auto w-full max-w-5xl flex-1 has-data-ancho:max-w-[120rem] px-4 pt-2 pb-28 md:px-8 md:py-8">
           {children}
         </main>
       </div>

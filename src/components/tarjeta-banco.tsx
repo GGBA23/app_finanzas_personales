@@ -236,7 +236,7 @@ export function TarjetaBanco({
                   {etiquetaValor}
                 </p>
                 <p
-                  className={`cifra text-[6cqw] leading-tight font-extrabold ${
+                  className={`saldo cifra text-[6cqw] leading-tight font-extrabold ${
                     !oculto && valor < 0 ? "text-gasto-claro" : ""
                   }`}
                 >
@@ -248,19 +248,19 @@ export function TarjetaBanco({
               <div className="mt-[1.5cqw] flex items-center gap-[2cqw]">
                 <span className={`h-[1.3cqw] w-[34cqw] overflow-hidden rounded-full ${v.pista}`}>
                   <span
-                    className="block h-full rounded-full"
+                    className="block h-full rounded-full transition-[width] duration-500 ease-out"
                     style={{
                       width: `${oculto ? 0 : usado}%`,
                       backgroundColor: v.barra,
                     }}
                   />
                 </span>
-                <span className="cifra text-[2.6cqw] opacity-80">
+                <span className="saldo cifra text-[2.6cqw] opacity-80">
                   {oculto ? "••" : Math.round(usado)}% usado
                 </span>
               </div>
             )}
-            {nota && <p className="cifra mt-[1cqw] text-[2.8cqw] font-semibold">{nota}</p>}
+            {nota && <p className="saldo cifra mt-[1cqw] text-[2.8cqw] font-semibold">{nota}</p>}
           </div>
 
           <div className="flex shrink-0 flex-col items-end gap-[1.5cqw]">

@@ -12,6 +12,7 @@ import { fechaLarga, money } from "@/lib/formato";
 import { montoProbable } from "@/lib/correos/parser";
 import type { Moneda } from "@/lib/tipos";
 import { EstadoVacio } from "@/components/estado-vacio";
+import { Plegable } from "@/components/plegable";
 import { FormularioRevision } from "./formulario-revision";
 import { descartarEvento, eliminarRegla, releerEvento } from "./acciones";
 
@@ -34,21 +35,28 @@ export default async function PaginaRevisar() {
   return (
     <>
       <header className="mb-7">
-        <p className="text-sm text-suave">
-          {eventos.length} {eventos.length === 1 ? "correo" : "correos"} por revisar
-        </p>
-        <h1 className="mt-1 text-3xl md:text-4xl">Por revisar</h1>
-        <p className="mt-2 max-w-xl text-sm text-suave">
-          Correos del banco que no se pudieron registrar solos. Lo que confirmes aquí (un número de
-          cuenta, una categoría) se recuerda para los siguientes.
-        </p>
+        {/* Sin pendientes, el aviso de abajo ya lo dice todo */}
+        {eventos.length > 0 && (
+          <p className="mb-1 text-sm text-suave">
+            {eventos.length} {eventos.length === 1 ? "correo" : "correos"}
+          </p>
+        )}
+        <h1 className="text-3xl md:text-4xl">Por revisar</h1>
+        {eventos.length > 0 && (
+          <p className="mt-2 max-w-xl text-sm text-suave">
+            Correos del banco que no se pudieron registrar solos. Lo que confirmes aquí (un número
+            de cuenta, una categoría) se recuerda para los siguientes.
+          </p>
+        )}
       </header>
 
       {eventos.length === 0 && (
-        <EstadoVacio
-          titulo="Nada pendiente"
-          detalle="Todos los correos recibidos se registraron solos."
-        />
+        <div className="mb-4">
+          <EstadoVacio
+            titulo="Nada pendiente"
+            detalle="Todos los correos recibidos se registraron solos."
+          />
+        </div>
       )}
 
       {legibles.length > 0 && ctx && (
@@ -163,18 +171,24 @@ export default async function PaginaRevisar() {
         </section>
       )}
 
-      <section>
-        <h2 className="mb-1 text-xl">Reglas de categoría</h2>
-        <p className="mb-3 text-sm text-suave">
+      <Plegable
+        titulo={
+          <h2 className="text-lg">
+            Reglas de categoría{" "}
+            <span className="cifra text-sm font-normal text-suave">{reglas.length}</span>
+          </h2>
+        }
+      >
+        <p className="px-5 pb-4 text-sm text-suave">
           Si el comercio o destinatario contiene el texto, se usa esa categoría. Se crean al
           confirmar un correo aquí arriba.
         </p>
         {reglas.length === 0 ? (
-          <p className="text-sm text-tenue">Todavía no hay reglas.</p>
+          <p className="px-5 pb-4 text-sm text-tenue">Todavía no hay reglas.</p>
         ) : (
-          <ul className="panel divide-y divide-fondo">
+          <ul className="divide-y divide-fondo border-t border-fondo">
             {reglas.map((r) => (
-              <li key={r.id} className="flex items-center justify-between gap-3 px-4 py-3">
+              <li key={r.id} className="flex items-center justify-between gap-3 py-3 pr-3 pl-5">
                 <p className="min-w-0 truncate text-sm">
                   <span className="font-medium text-marino">&quot;{r.patron}&quot;</span>
                   <span className="text-suave"> → {r.categoria?.nombre ?? "—"}</span>
@@ -189,7 +203,7 @@ export default async function PaginaRevisar() {
             ))}
           </ul>
         )}
-      </section>
+      </Plegable>
     </>
   );
 }

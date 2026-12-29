@@ -256,8 +256,8 @@ export function FormularioCuenta() {
             </div>
 
             <p className="text-xs text-tenue">
-              Por ahora estas fechas son solo referencia: el monto a pagar del
-              ciclo no se calcula todavía.
+              Con estas fechas el Resumen calcula cuánto te toca pagar. Si la
+              tarjeta ya tenía deuda, agrégala después en «Editar».
             </p>
           </div>
         )}

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { validarTransaccion, type EntradaTransaccion } from "./validaciones.ts";
+import { validarCompraCuotas, validarTransaccion, type EntradaTransaccion } from "./validaciones.ts";
 import type { Cuenta } from "./tipos.ts";
 
 function cuenta(id: number, tipo: Cuenta["tipo"], moneda: Cuenta["moneda"]): Cuenta {
@@ -75,4 +75,27 @@ test("elegir qué deuda pagar solo aplica a una tarjeta", () => {
     CUENTAS,
   );
   assert.match(errores.join(" "), /solo aplica a un pago de tarjeta/);
+});
+
+test("compra en cuotas: solo en tarjeta, con monto, cuotas y mes válidos", () => {
+  const tarjeta = { tipo: "tarjeta_credito", moneda: "PEN" } as const;
+  const bien = {
+    descripcion: "Laptop",
+    categoria_id: 1,
+    moneda: "PEN",
+    monto_cuota: 200,
+    cuotas: 6,
+    mes: "2026-12",
+  } as const;
+  assert.deepEqual(validarCompraCuotas(bien, tarjeta), []);
+  assert.deepEqual(validarCompraCuotas({ ...bien, moneda: "USD" }, tarjeta), []);
+  assert.equal(validarCompraCuotas(bien, { tipo: "debito", moneda: "PEN" }).length, 1);
+  assert.equal(validarCompraCuotas({ ...bien, moneda: "EUR" }, tarjeta).length, 1);
+  assert.equal(
+    validarCompraCuotas(
+      { descripcion: "", categoria_id: null, moneda: "PEN", monto_cuota: NaN, cuotas: 2.5, mes: "2026-13" },
+      tarjeta,
+    ).length,
+    5,
+  );
 });

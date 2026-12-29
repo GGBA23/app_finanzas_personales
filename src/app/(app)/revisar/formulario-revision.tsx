@@ -146,7 +146,7 @@ export function FormularioRevision({
             required
             className="campo"
           >
-            <option value="">Elige la cuenta…</option>
+            <option value="" hidden>Elige la cuenta…</option>
             {origenes.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nombre} ({c.moneda})
@@ -176,7 +176,7 @@ export function FormularioRevision({
               required
               className="campo"
             >
-              <option value="">Elige la cuenta…</option>
+              <option value="" hidden>Elige la cuenta…</option>
               {activas
                 .filter((c) => c.id !== cuentaId)
                 .map((c) => (
@@ -239,7 +239,7 @@ export function FormularioRevision({
               required
               className="campo"
             >
-              <option value="">Elige una categoría…</option>
+              <option value="" hidden>Elige una categoría…</option>
               {categorias
                 .filter((c) => c.tipo === "gasto")
                 .map((c) => (

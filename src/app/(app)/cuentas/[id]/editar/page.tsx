@@ -1,5 +1,7 @@
 import { notFound } from "next/navigation";
-import { obtenerCuenta } from "@/lib/datos";
+import { obtenerCreditoDeCuenta, obtenerCuenta } from "@/lib/datos";
+import { saldo } from "@/lib/formato";
+import { saldosOcultos } from "@/lib/privacidad";
 import { EnlaceVolver } from "@/components/enlace-volver";
 import { FormularioEditar } from "./formulario-editar";
 
@@ -13,6 +15,21 @@ export default async function EditarCuenta({ params }: PageProps<"/cuentas/[id]/
   const cuenta = await obtenerCuenta(cuentaId);
   if (!cuenta) notFound();
 
+  const [credito, oculto] = await Promise.all([
+    cuenta.tipo === "tarjeta_credito" ? obtenerCreditoDeCuenta(cuentaId) : null,
+    saldosOcultos(),
+  ]);
+  const deudaHoy =
+    credito?.deuda === undefined
+      ? null
+      : [
+          saldo(Number(credito.deuda), cuenta.moneda, oculto),
+          credito.moneda_secundaria &&
+            saldo(Number(credito.deuda_secundaria), credito.moneda_secundaria, oculto),
+        ]
+          .filter(Boolean)
+          .join(" y ");
+
   return (
     <>
       <header className="mb-7">
@@ -20,7 +37,7 @@ export default async function EditarCuenta({ params }: PageProps<"/cuentas/[id]/
         <h1 className="mt-1 text-3xl">Editar cuenta</h1>
       </header>
 
-      <FormularioEditar cuenta={cuenta} />
+      <FormularioEditar cuenta={cuenta} deudaHoy={deudaHoy} />
     </>
   );
 }
