@@ -355,6 +355,7 @@ export function repartirDeuda(
 
 export type Cuota = {
   compra: CompraCuotas;
+  /** Como la numera el banco: la 7 de 18, aunque sea la primera registrada. */
   numero: number;
   monto: number;
   cierre: string;
@@ -367,7 +368,7 @@ export function cuotasDeCompra(compra: CompraCuotas, tarjeta: TarjetaConFechas):
   const primera = compra.primera_cuota.slice(0, 7);
   return Array.from({ length: compra.cuotas }, (_, i) => ({
     compra,
-    numero: i + 1,
+    numero: (compra.cuotas_pagadas ?? 0) + i + 1,
     monto: Number(compra.monto_cuota),
     ...cierreDelMes(tarjeta, sumarMeses(primera, i)),
   }));

@@ -66,6 +66,8 @@ export type CompraCuotas = {
   monto_cuota: number;
   /** Cuotas que faltaban cobrar al registrarla. */
   cuotas: number;
+  /** Las que ya se habían cobrado antes; solo para numerar. Sin la migración 09 no viene. */
+  cuotas_pagadas?: number;
   /** Mes en que se factura la primera de ellas, "2026-12-01". */
   primera_cuota: string;
   creado_en: string;

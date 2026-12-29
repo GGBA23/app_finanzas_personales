@@ -257,6 +257,16 @@ test("cuotas de antes de la app: la deuda las suma todas; por pagar, solo la fac
   });
 });
 
+test("las cuotas ya cobradas solo cambian la numeración", () => {
+  const cuotas = cuotasDeCompra(compra({ cuotas: 12, cuotas_pagadas: 6 }), VISA_BCP);
+  assert.equal(cuotas.length, 12);
+  assert.equal(cuotas[0].numero, 7);
+  assert.equal(cuotas[0].cierre, "2026-12-24");
+  assert.equal(cuotas.at(-1)!.numero, 18);
+  // Sin la migración 09 la columna no viene
+  assert.equal(cuotasDeCompra(compra(), VISA_BCP)[0].numero, 1);
+});
+
 test("cada cuota es gasto en su cierre, no antes", () => {
   const cuotas = cuotasDeCompra(compra(), VISA_BCP);
   const gasto = (hoy: string) =>

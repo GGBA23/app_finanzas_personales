@@ -36,8 +36,10 @@ export function FormularioCuotas({
   const [estado, accion, enviando] = useActionState(crearCompraCuotas, inicial);
   const [moneda, setMoneda] = useState<Moneda>(movimiento?.moneda ?? cuenta.moneda);
   const [montoCuota, setMontoCuota] = useState("");
-  const [cuotas, setCuotas] = useState("");
-  const total = Number(montoCuota) * Number(cuotas);
+  const [actual, setActual] = useState(movimiento ? "1" : "");
+  const [totalCuotas, setTotalCuotas] = useState("");
+  const faltan = actual && totalCuotas ? Number(totalCuotas) - Number(actual) + 1 : 0;
+  const total = Number(montoCuota) * faltan;
 
   return (
     <form
@@ -86,7 +88,9 @@ export function FormularioCuotas({
             defaultValue={movimiento?.categoria_id ?? ""}
             className="campo"
           >
-            <option value="" hidden>Elige una categoría…</option>
+            <option value="" hidden>
+              Elige una categoría…
+            </option>
             {categorias.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.nombre}
@@ -114,41 +118,63 @@ export function FormularioCuotas({
           </fieldset>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        <div>
+          <label className="etiqueta" htmlFor="monto_cuota">
+            Monto de la cuota
+          </label>
+          <input
+            id="monto_cuota"
+            name="monto_cuota"
+            type="number"
+            step="0.01"
+            min="0.01"
+            inputMode="decimal"
+            required
+            value={montoCuota}
+            onChange={(e) => setMontoCuota(e.target.value)}
+            placeholder="200.00"
+            className="campo cifra"
+          />
+        </div>
+
+        <div className={movimiento ? "" : "grid grid-cols-2 gap-3"}>
+          {!movimiento && (
+            <div>
+              <label className="etiqueta" htmlFor="actual">
+                Cuota que te toca
+              </label>
+              <input
+                id="actual"
+                name="actual"
+                type="number"
+                step="1"
+                min="1"
+                max={totalCuotas || 60}
+                inputMode="numeric"
+                required
+                value={actual}
+                onChange={(e) => setActual(e.target.value)}
+                placeholder="7"
+                className="campo cifra"
+              />
+            </div>
+          )}
           <div>
-            <label className="etiqueta" htmlFor="monto_cuota">
-              Monto de la cuota
+            <label className="etiqueta" htmlFor="total">
+              {movimiento ? "Número de cuotas" : "De un total de"}
             </label>
             <input
-              id="monto_cuota"
-              name="monto_cuota"
-              type="number"
-              step="0.01"
-              min="0.01"
-              inputMode="decimal"
-              required
-              value={montoCuota}
-              onChange={(e) => setMontoCuota(e.target.value)}
-              placeholder="200.00"
-              className="campo cifra"
-            />
-          </div>
-          <div>
-            <label className="etiqueta" htmlFor="cuotas">
-              {movimiento ? "Número de cuotas" : "Cuotas que faltan"}
-            </label>
-            <input
-              id="cuotas"
-              name="cuotas"
+              id="total"
+              name="total"
               type="number"
               step="1"
               min="1"
               max="60"
               inputMode="numeric"
               required
-              value={cuotas}
-              onChange={(e) => setCuotas(e.target.value)}
-              placeholder="6"
+              value={totalCuotas}
+              onChange={(e) => setTotalCuotas(e.target.value)}
+              placeholder="18"
               className="campo cifra"
             />
           </div>
@@ -156,7 +182,9 @@ export function FormularioCuotas({
 
         <div>
           <label className="etiqueta" htmlFor="primera_cuota">
-            {movimiento ? "¿En qué pago te cobran la primera?" : "¿En qué pago te cobran la próxima?"}
+            {movimiento
+              ? "¿En qué pago te cobran la primera?"
+              : "¿En qué pago te cobran esa cuota?"}
           </label>
           <select
             id="primera_cuota"
@@ -172,8 +200,8 @@ export function FormularioCuotas({
             ))}
           </select>
           <p className="mt-2 text-xs text-tenue">
-            Está en tu estado de cuenta. Pon el monto de la cuota con intereses, tal como te la
-            cobran.
+            Está en tu estado de cuenta: «07/18» es la 7 de un total de 18. Pon el monto de la cuota
+            con intereses, tal como te la cobran.
           </p>
         </div>
 
@@ -181,7 +209,7 @@ export function FormularioCuotas({
           <p className="aviso">
             {movimiento
               ? `Tu deuda por esta compra pasa de ${money(movimiento.monto, moneda)} a ${money(total, moneda)}.`
-              : `Se suman ${money(total, moneda)} a tu deuda.`}
+              : `${faltan === 1 ? "Falta 1 cuota" : `Faltan ${faltan} cuotas`}: se suman ${money(total, moneda)} a tu deuda.`}
           </p>
         )}
       </div>
