@@ -34,6 +34,16 @@
   --font-sans: var(--font-bricolage), ui-sans-serif, system-ui, sans-serif;
 
   --radius-bloque: 1.25rem;
+
+  /* Movimiento: el resorte se pasa un poco del destino y vuelve */
+  --ease-resorte: cubic-bezier(0.3, 1.35, 0.45, 1);
+  --animate-rebote: rebote 0.4s ease-out;
+
+  @keyframes rebote {
+    45% {
+      transform: scale(1.45);
+    }
+  }
 }
 
 @layer base {
@@ -136,5 +146,73 @@
 
   .aviso-error {
     @apply rounded-xl bg-gasto/10 px-3.5 py-3 text-sm text-gasto;
+  }
+}
+
+/* Íconos del menú lateral: cada uno se mueve según lo que representa */
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .anima-barras path,
+  .anima-flechas path {
+    transform-box: fill-box;
+  }
+
+  .anima-barras:hover path {
+    transform-origin: bottom;
+    animation: crecer 0.45s ease-out backwards;
+  }
+  .anima-barras:hover path:nth-child(2) {
+    animation-delay: 0.05s;
+  }
+  .anima-barras:hover path:nth-child(3) {
+    animation-delay: 0.1s;
+  }
+  .anima-barras:hover path:nth-child(4) {
+    animation-delay: 0.15s;
+  }
+
+  .anima-tarjeta:hover svg {
+    animation: ladear 0.5s ease-out;
+  }
+
+  .anima-flechas:hover path {
+    --paso: 3px;
+    animation: ir-y-volver 0.5s ease-out;
+  }
+  .anima-flechas:hover path:last-child {
+    --paso: -3px;
+  }
+
+  .anima-bandeja:hover svg {
+    animation: caer 0.5s ease-out;
+  }
+}
+
+@keyframes crecer {
+  0% {
+    transform: scaleY(0.3);
+  }
+  70% {
+    transform: scaleY(1.12);
+  }
+}
+
+@keyframes ladear {
+  40% {
+    transform: rotate(-12deg) scale(1.1);
+  }
+}
+
+@keyframes ir-y-volver {
+  50% {
+    transform: translateX(var(--paso));
+  }
+}
+
+@keyframes caer {
+  40% {
+    transform: translateY(-4px);
+  }
+  75% {
+    transform: translateY(2px);
   }
 }

@@ -5,12 +5,16 @@ const base = "h-5 w-5";
 export function IconoResumen({ className = base }: Props) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="M4 19V11m5 8V5m5 14v-6m5 6V8"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-      />
+      {/* Una barra por trazo, para poder animarlas por separado */}
+      {["M4 19V11", "M9 19V5", "M14 19v-6", "M19 19V8"].map((d) => (
+        <path
+          key={d}
+          d={d}
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+        />
+      ))}
     </svg>
   );
 }
@@ -41,13 +45,16 @@ export function IconoCuentas({ className = base }: Props) {
 export function IconoMovimientos({ className = base }: Props) {
   return (
     <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
-      <path
-        d="M4 8h12m0 0-3-3m3 3-3 3M20 16H8m0 0 3-3m-3 3 3 3"
-        stroke="currentColor"
-        strokeWidth="1.7"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
+      {["M4 8h12m0 0-3-3m3 3-3 3", "M20 16H8m0 0 3-3m-3 3 3 3"].map((d) => (
+        <path
+          key={d}
+          d={d}
+          stroke="currentColor"
+          strokeWidth="1.7"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      ))}
     </svg>
   );
 }
@@ -70,6 +77,23 @@ export function IconoMas({ className = base }: Props) {
         strokeWidth="2"
         strokeLinecap="round"
       />
+    </svg>
+  );
+}
+
+export function IconoPanel({ className = base }: Props) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} aria-hidden>
+      <rect
+        x="3.5"
+        y="5"
+        width="17"
+        height="14"
+        rx="3"
+        stroke="currentColor"
+        strokeWidth="1.7"
+      />
+      <path d="M9.5 5v14" stroke="currentColor" strokeWidth="1.7" />
     </svg>
   );
 }
