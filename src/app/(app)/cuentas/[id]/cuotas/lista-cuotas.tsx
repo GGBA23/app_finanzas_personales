@@ -52,7 +52,7 @@ export function ListaCuotas({
                   <div className="flex items-center justify-between gap-3">
                     <p className="cifra min-w-0 truncate text-xs text-suave">
                       {proxima
-                        ? `Cuota ${proxima.numero} de ${c.cuotas} · ${proxima.pago ? "pago" : "cierre"} ${
+                        ? `Cuota ${proxima.numero} de ${(c.cuotas_pagadas ?? 0) + c.cuotas} · ${proxima.pago ? "pago" : "cierre"} ${
                             proxima.exacto ? "" : "aprox. "
                           }${fechaDia(proxima.pago ?? proxima.cierre, { day: "numeric", month: "short" }).replace(".", "")}`
                         : "Terminada"}

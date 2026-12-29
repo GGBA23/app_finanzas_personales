@@ -84,16 +84,21 @@ test("compra en cuotas: solo en tarjeta, con monto, cuotas y mes válidos", () =
     categoria_id: 1,
     moneda: "PEN",
     monto_cuota: 200,
-    cuotas: 6,
+    actual: 1,
+    total: 6,
     mes: "2026-12",
   } as const;
   assert.deepEqual(validarCompraCuotas(bien, tarjeta), []);
   assert.deepEqual(validarCompraCuotas({ ...bien, moneda: "USD" }, tarjeta), []);
   assert.equal(validarCompraCuotas(bien, { tipo: "debito", moneda: "PEN" }).length, 1);
   assert.equal(validarCompraCuotas({ ...bien, moneda: "EUR" }, tarjeta).length, 1);
+  // La 7 de 18, como en el estado de cuenta; nunca la 19 de 18 ni la 0
+  assert.deepEqual(validarCompraCuotas({ ...bien, actual: 7, total: 18 }, tarjeta), []);
+  assert.equal(validarCompraCuotas({ ...bien, actual: 19, total: 18 }, tarjeta).length, 1);
+  assert.equal(validarCompraCuotas({ ...bien, actual: 0, total: 18 }, tarjeta).length, 1);
   assert.equal(
     validarCompraCuotas(
-      { descripcion: "", categoria_id: null, moneda: "PEN", monto_cuota: NaN, cuotas: 2.5, mes: "2026-13" },
+      { descripcion: "", categoria_id: null, moneda: "PEN", monto_cuota: NaN, actual: 1, total: 2.5, mes: "2026-13" },
       tarjeta,
     ).length,
     5,

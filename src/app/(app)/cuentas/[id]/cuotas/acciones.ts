@@ -42,7 +42,9 @@ export async function crearCompraCuotas(
     categoria_id: Number(texto("categoria_id")) || null,
     moneda: movimiento?.moneda ?? (texto("moneda") as Moneda),
     monto_cuota: Number(texto("monto_cuota")),
-    cuotas: Number(texto("cuotas")),
+    // Una compra recién registrada empieza en la primera
+    actual: movimiento ? 1 : Number(texto("actual")),
+    total: Number(texto("total")),
     mes: texto("primera_cuota"),
   };
   const errores = validarCompraCuotas(entrada, cuenta);
@@ -63,7 +65,9 @@ export async function crearCompraCuotas(
     descripcion: entrada.descripcion,
     moneda: entrada.moneda,
     monto_cuota: entrada.monto_cuota,
-    cuotas: entrada.cuotas,
+    cuotas: entrada.total - entrada.actual + 1,
+    // Solo si hace falta: así lo demás funciona aunque no esté la migración 09
+    ...(entrada.actual > 1 && { cuotas_pagadas: entrada.actual - 1 }),
     primera_cuota: `${entrada.mes}-01`,
   });
   if (error) {
@@ -71,9 +75,11 @@ export async function crearCompraCuotas(
       errores: [
         error.code === "23505"
           ? "Ese movimiento ya está en cuotas."
-          : /compras_cuotas/.test(error.message)
-            ? "Falta una migración: ejecuta sql/08-cuotas-y-saldo-anterior.sql en Supabase."
-            : `No se pudo guardar: ${error.message}`,
+          : /cuotas_pagadas/.test(error.message)
+            ? "Falta una migración: ejecuta sql/09-cuotas-ya-cobradas.sql en Supabase."
+            : /compras_cuotas/.test(error.message)
+              ? "Falta una migración: ejecuta sql/08-cuotas-y-saldo-anterior.sql en Supabase."
+              : `No se pudo guardar: ${error.message}`,
       ],
     };
   }

@@ -138,8 +138,11 @@ export type EntradaCuotas = {
   categoria_id: number | null;
   moneda: Moneda;
   monto_cuota: number;
-  cuotas: number;
-  /** Mes en que se factura la primera cuota, "2026-12". */
+  /** Número de la próxima cuota, como en el estado de cuenta: la 7… */
+  actual: number;
+  /** …de 18. */
+  total: number;
+  /** Mes en que se factura esa cuota, "2026-12". */
   mes: string;
 };
 
@@ -157,11 +160,13 @@ export function validarCompraCuotas(e: EntradaCuotas, cuenta: Pick<Cuenta, "tipo
   if (!(e.monto_cuota > 0) || !Number.isFinite(e.monto_cuota)) {
     errores.push("El monto de la cuota debe ser mayor a cero.");
   }
-  if (!Number.isInteger(e.cuotas) || e.cuotas < 1 || e.cuotas > 60) {
-    errores.push("El número de cuotas debe estar entre 1 y 60.");
+  if (!Number.isInteger(e.total) || e.total < 1 || e.total > 60) {
+    errores.push("El total de cuotas debe estar entre 1 y 60.");
+  } else if (!Number.isInteger(e.actual) || e.actual < 1 || e.actual > e.total) {
+    errores.push(`La cuota que te toca debe estar entre 1 y ${e.total}.`);
   }
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(e.mes)) {
-    errores.push("Elige en qué pago te cobran la primera cuota.");
+    errores.push("Elige en qué pago te cobran esa cuota.");
   }
   return errores;
 }
