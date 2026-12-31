@@ -17,6 +17,7 @@ const ETIQUETA_FORMATO: Record<DatosCorreo["formato"], string> = {
   pago_servicio: "Pago de servicio",
   transferencia_terceros: "Transferencia a terceros",
   transferencia_propia: "Transferencia entre mis cuentas",
+  pago_tarjeta: "Pago de tarjeta de crédito",
   yapeo: "Yapeo",
 };
 
