@@ -281,3 +281,40 @@ test("la solicitud de estado de cuenta es un aviso sin movimiento", () => {
     ),
   );
 });
+
+/** "Constancia de Pago de Tarjeta de Crédito Propia" (datos inventados). */
+function pagoTarjeta(simbolo: string, monto: string, cuenta: string, moneda: string) {
+  return (
+    `Hola Cliente, Realizaste un pago a tu tarjeta de ${simbolo} ${monto} desde tu Cuenta digital . ` +
+    `A continuación, te enviamos los datos de tu operación. Montos Monto pagado ${simbolo} ${monto} ` +
+    "Datos de la operación Operación realizada Pago de tarjeta propia BCP " +
+    "Fecha y hora 31 de Diciembre de 2026 - 04:33 PM Pagado a VISA Platinum **** 1234 " +
+    `Tipo de pago Pago total Desde Cuenta digital **** ${cuenta} Moneda ${moneda} ` +
+    "Canal Banca Móvil BCP Número de operación 01234567 ¿No reconoces esta operación? " +
+    "Comunícate inmediatamente con nosotros. Juntos somos más seguros El BCP nunca te solicitará datos"
+  );
+}
+
+test("pago de tarjeta de crédito en soles", () => {
+  const r = leerCorreoBCP(pagoTarjeta("S/", "2643.02", "7310", "Soles"));
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.deepEqual(r.datos, {
+    formato: "pago_tarjeta",
+    operacion: "Pago de tarjeta propia BCP",
+    monto: 2643.02,
+    moneda: "PEN",
+    fecha: "2026-12-31T16:33:00-05:00",
+    numeroOperacion: "01234567",
+    origen: { tipo: "cuenta", digitos: "7310", nombre: "Cuenta digital", moneda: "PEN" },
+    destino: { tipo: "tarjeta_credito", digitos: "1234", nombre: "VISA Platinum", moneda: null },
+    contraparte: null,
+  });
+});
+
+test("pago de tarjeta de crédito en dólares", () => {
+  const r = leerCorreoBCP(pagoTarjeta("$", "8.29", "8508", "Dólares"));
+  assert.ok(r.ok, !r.ok ? r.motivo : "");
+  assert.equal(r.datos.moneda, "USD");
+  assert.equal(r.datos.monto, 8.29);
+  assert.deepEqual(r.datos.origen, { tipo: "cuenta", digitos: "8508", nombre: "Cuenta digital", moneda: "USD" });
+});

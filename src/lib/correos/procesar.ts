@@ -142,6 +142,7 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
   const tipo: TipoTransaccion =
     casa ||
     datos.formato === "transferencia_propia" ||
+    datos.formato === "pago_tarjeta" ||
     (datos.formato === "transferencia_terceros" && destino)
       ? "transferencia"
       : "gasto";
@@ -197,11 +198,13 @@ export function proponer(datos: DatosCorreo, ctx: Contexto): Propuesta {
         ? datos.contraparte
           ? `Yape a ${datos.contraparte}`
           : "Yapeo"
-        : casa
-          ? `Cambio de moneda en ${casa}`
-          : tipo === "gasto" && datos.contraparte
-            ? `Transferencia a ${datos.contraparte}`
-            : null;
+        : datos.formato === "pago_tarjeta"
+          ? "Pago de tarjeta"
+          : casa
+            ? `Cambio de moneda en ${casa}`
+            : tipo === "gasto" && datos.contraparte
+              ? `Transferencia a ${datos.contraparte}`
+              : null;
 
   return {
     tipo,

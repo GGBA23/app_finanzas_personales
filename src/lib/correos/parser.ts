@@ -13,6 +13,7 @@ export type FormatoCorreo =
   | "pago_servicio"
   | "transferencia_terceros"
   | "transferencia_propia"
+  | "pago_tarjeta"
   | "yapeo";
 
 /** "yape": últimos 3 dígitos del celular con el que se usa Yape. */
@@ -114,6 +115,9 @@ const ETIQUETAS = [
   "Total del consumo",
   "Monto transferido",
   "Monto total",
+  "Monto pagado",
+  "Pagado a",
+  "Tipo de pago",
   "Montos",
   "Monto",
   "Operación realizada",
@@ -265,6 +269,8 @@ export function leerCorreoBCP(texto: string): ResultadoLectura {
         ? "consumo_credito"
         : op.includes("entre mis cuentas")
           ? "transferencia_propia"
+          : op.includes("pago de tarjeta")
+            ? "pago_tarjeta"
           : op.includes("terceros")
             ? "transferencia_terceros"
             : null;
@@ -277,6 +283,7 @@ export function leerCorreoBCP(texto: string): ResultadoLectura {
     campos.get("total del consumo") ??
       campos.get("monto transferido") ??
       campos.get("monto total") ??
+      campos.get("monto pagado") ??
       campos.get("monto"),
   );
   if (!importe) return { ok: false, motivo: "No se pudo leer el monto." };
@@ -308,6 +315,16 @@ export function leerCorreoBCP(texto: string): ResultadoLectura {
 
   const origen = leerCuenta(campos.get("desde"), "cuenta");
   if (!origen) return { ok: false, motivo: 'No se pudo leer la cuenta de "Desde".' };
+
+  // Pago de tarjeta: "Pagado a VISA Platinum **** 6368". La moneda es la del pago.
+  if (formato === "pago_tarjeta") {
+    const tarjeta = leerCuenta(campos.get("pagado a"), "tarjeta_credito");
+    if (!tarjeta) return { ok: false, motivo: 'No se pudo leer la tarjeta de "Pagado a".' };
+    return {
+      ok: true,
+      datos: { formato, ...base, origen, destino: tarjeta, contraparte: null },
+    };
+  }
 
   const destino = leerCuenta(campos.get("enviado a"), "cuenta");
   if (!destino) return { ok: false, motivo: 'No se pudo leer la cuenta de "Enviado a".' };
